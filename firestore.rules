@@ -1,0 +1,1061 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'abdulrhmanalizeinhom@gmail.com';
+    }
+
+    function isActiveSupervisor() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/appSupervisors/$(request.auth.uid))
+        && get(/databases/$(database)/documents/appSupervisors/$(request.auth.uid)).data.isActive == true;
+    }
+
+    function hasSupervisorPerm(perm) {
+      return isActiveSupervisor()
+        && get(/databases/$(database)/documents/appSupervisors/$(request.auth.uid)).data.permissions is map
+        && get(/databases/$(database)/documents/appSupervisors/$(request.auth.uid)).data.permissions[perm] == true;
+    }
+
+    function isValidSupervisorPerms(perms) {
+      return perms is map
+        && perms.keys().hasAll([
+          'canPublishContent', 'canManageVideos', 'canManageChallenges',
+          'canSendPush', 'canModerateReviews', 'canBroadcastUpdates', 'canMessageTeam'
+        ])
+        && perms.keys().hasOnly([
+          'canPublishContent', 'canManageVideos', 'canManageChallenges',
+          'canSendPush', 'canModerateReviews', 'canBroadcastUpdates', 'canMessageTeam',
+          'canCreateGroups', 'canPinMessages', 'canDeleteMessages',
+          'canLockChannels', 'canSendAnnouncements'
+        ])
+        && perms.canPublishContent is bool
+        && perms.canManageVideos is bool
+        && perms.canManageChallenges is bool
+        && perms.canSendPush is bool
+        && perms.canModerateReviews is bool
+        && perms.canBroadcastUpdates is bool
+        && perms.canMessageTeam is bool
+        && (!('canCreateGroups' in perms) || perms.canCreateGroups is bool)
+        && (!('canPinMessages' in perms) || perms.canPinMessages is bool)
+        && (!('canDeleteMessages' in perms) || perms.canDeleteMessages is bool)
+        && (!('canLockChannels' in perms) || perms.canLockChannels is bool)
+        && (!('canSendAnnouncements' in perms) || perms.canSendAnnouncements is bool);
+    }
+
+    function isValidSupervisorInvite(data, inviteId) {
+      return data.keys().hasAll([
+          'id', 'email', 'name', 'roleTitle', 'permissions',
+          'isActive', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'email', 'name', 'roleTitle', 'permissions',
+          'isActive', 'linkedUid', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == inviteId && data.id.size() >= 1 && data.id.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.roleTitle is string && data.roleTitle.size() >= 1 && data.roleTitle.size() <= 80
+        && isValidSupervisorPerms(data.permissions)
+        && data.isActive is bool
+        && (!('linkedUid' in data) || (data.linkedUid is string && data.linkedUid.size() <= 128))
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAppSupervisor(data, supervisorUid) {
+      return data.keys().hasAll([
+          'uid', 'inviteId', 'name', 'roleTitle', 'permissions', 'isActive', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'inviteId', 'name', 'roleTitle', 'permissions', 'isActive', 'lastSeenAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == supervisorUid && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.inviteId is string && isValidId(data.inviteId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.roleTitle is string && data.roleTitle.size() >= 1 && data.roleTitle.size() <= 80
+        && isValidSupervisorPerms(data.permissions)
+        && data.isActive is bool
+        && (!('lastSeenAt' in data) || data.lastSeenAt is timestamp)
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidSupervisorChannel(data, channelId) {
+      return data.keys().hasAll([
+          'id', 'type', 'title', 'memberUids', 'isTeamWide', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'title', 'description', 'memberUids', 'isTeamWide',
+          'isLocked', 'pinnedMessageId', 'pinnedMessageText', 'pinnedMessageBy', 'announcementBanner',
+          'createdByUid', 'lastMessageText', 'lastMessageSenderName', 'lastMessageAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == channelId && data.id.size() >= 1 && data.id.size() <= 128
+        && data.type is string && data.type in ['group', 'direct']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && data.memberUids is list && data.memberUids.size() <= 50
+        && data.isTeamWide is bool
+        && (!('isLocked' in data) || data.isLocked is bool)
+        && (!('pinnedMessageId' in data) || (data.pinnedMessageId is string && data.pinnedMessageId.size() <= 128))
+        && (!('pinnedMessageText' in data) || (data.pinnedMessageText is string && data.pinnedMessageText.size() <= 300))
+        && (!('pinnedMessageBy' in data) || (data.pinnedMessageBy is string && data.pinnedMessageBy.size() <= 80))
+        && (!('announcementBanner' in data) || (data.announcementBanner is string && data.announcementBanner.size() <= 300))
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() <= 400))
+        && (!('lastMessageSenderName' in data) || (data.lastMessageSenderName is string && data.lastMessageSenderName.size() <= 80))
+        && (!('lastMessageAtMs' in data) || (data.lastMessageAtMs is number && data.lastMessageAtMs >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isChannelMember(data) {
+      return isActiveSupervisor()
+        && (data.isTeamWide == true || (data.memberUids is list && request.auth.uid in data.memberUids));
+    }
+
+    function canAccessSupervisorChannel(channelId) {
+      return isAdmin()
+        || (isActiveSupervisor()
+          && exists(/databases/$(database)/documents/supervisorChannels/$(channelId))
+          && (
+            get(/databases/$(database)/documents/supervisorChannels/$(channelId)).data.isTeamWide == true
+            || (get(/databases/$(database)/documents/supervisorChannels/$(channelId)).data.memberUids is list
+              && request.auth.uid in get(/databases/$(database)/documents/supervisorChannels/$(channelId)).data.memberUids)
+          ));
+    }
+
+    function isValidSupervisorMessage(data, channelId, messageId) {
+      return data.keys().hasAll([
+          'id', 'channelId', 'senderUid', 'senderName', 'senderRole', 'text', 'priority', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'channelId', 'senderUid', 'senderName', 'senderRole', 'text', 'priority',
+          'messageType', 'replyToId', 'replyToText', 'replyToSender', 'reactions', 'editedAtMs',
+          'createdAt'
+        ])
+        && data.id is string && data.id == messageId && data.id.size() >= 1 && data.id.size() <= 128
+        && data.channelId is string && data.channelId == channelId
+        && data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.senderRole is string && data.senderRole.size() >= 1 && data.senderRole.size() <= 80
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1500
+        && data.priority is string && data.priority in ['normal', 'urgent']
+        && (!('messageType' in data) || (data.messageType is string && data.messageType in ['text', 'announcement', 'task', 'dua']))
+        && (!('replyToId' in data) || (data.replyToId is string && data.replyToId.size() <= 128))
+        && (!('replyToText' in data) || (data.replyToText is string && data.replyToText.size() <= 240))
+        && (!('replyToSender' in data) || (data.replyToSender is string && data.replyToSender.size() <= 80))
+        && (!('reactions' in data) || (data.reactions is map && data.reactions.keys().size() <= 10))
+        && (!('editedAtMs' in data) || (data.editedAtMs is number && data.editedAtMs >= 0))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'cityId', 'cityNameAr', 'countryAr', 'lat', 'lng', 'timeZone',
+          'methodId', 'asrSchool', 'totalTasbihCount', 'khatmaDays',
+          'khatmaPagesRead', 'remindersEnabled', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'cityId', 'cityNameAr', 'countryAr', 'lat', 'lng', 'timeZone',
+          'methodId', 'asrSchool', 'totalTasbihCount', 'khatmaDays',
+          'khatmaPagesRead', 'bookmarkSurah', 'bookmarkAyah', 'remindersEnabled',
+          'prayerNotificationsEnabled', 'adhanChimeEnabled',
+          'qadaState', 'wirdSettings', 'companionSettings', 'appPrefs', 'mushafTags',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.cityId is string && data.cityId.size() >= 1 && data.cityId.size() <= 64
+        && data.cityNameAr is string && data.cityNameAr.size() >= 1 && data.cityNameAr.size() <= 120
+        && data.countryAr is string && data.countryAr.size() <= 120
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.timeZone is string && data.timeZone.size() >= 1 && data.timeZone.size() <= 80
+        && data.methodId is string && data.methodId in ['UmmAlQura', 'Egypt', 'MWL', 'ISNA', 'Karachi']
+        && data.asrSchool is string && data.asrSchool in ['Standard', 'Hanafi']
+        && data.totalTasbihCount is number && data.totalTasbihCount >= 0 && data.totalTasbihCount <= 100000000
+        && data.khatmaDays is number && data.khatmaDays >= 1 && data.khatmaDays <= 3650
+        && data.khatmaPagesRead is number && data.khatmaPagesRead >= 0 && data.khatmaPagesRead <= 604
+        && (!('bookmarkSurah' in data) || (data.bookmarkSurah is number && data.bookmarkSurah >= 1 && data.bookmarkSurah <= 114))
+        && (!('bookmarkAyah' in data) || (data.bookmarkAyah is number && data.bookmarkAyah >= 1 && data.bookmarkAyah <= 286))
+        && data.remindersEnabled is bool
+        && (!('prayerNotificationsEnabled' in data) || data.prayerNotificationsEnabled is bool)
+        && (!('adhanChimeEnabled' in data) || data.adhanChimeEnabled is bool)
+        && (!('qadaState' in data) || (data.qadaState is map && data.qadaState.keys().size() <= 10))
+        && (!('wirdSettings' in data) || (data.wirdSettings is map && data.wirdSettings.keys().size() <= 10))
+        && (!('companionSettings' in data) || (data.companionSettings is map && data.companionSettings.keys().size() <= 12))
+        && (!('appPrefs' in data) || (data.appPrefs is map && data.appPrefs.keys().size() <= 20))
+        && (!('mushafTags' in data) || (data.mushafTags is list && data.mushafTags.size() <= 100))
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidDailyLog(data, userId, dateKey) {
+      return data.keys().hasAll(['uid', 'dateKey', 'completedPrayers', 'adhkarCounts', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'dateKey', 'completedPrayers', 'adhkarCounts',
+          'sunnahCompleted', 'tasbihCount', 'salawatCount', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.dateKey is string && data.dateKey == dateKey && data.dateKey.size() <= 16
+        && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.completedPrayers is map && data.completedPrayers.keys().size() <= 10
+        && data.adhkarCounts is map && data.adhkarCounts.keys().size() <= 200
+        && (!('sunnahCompleted' in data) || (data.sunnahCompleted is map && data.sunnahCompleted.keys().size() <= 30))
+        && (!('tasbihCount' in data) || (data.tasbihCount is number && data.tasbihCount >= 0 && data.tasbihCount <= 1000000))
+        && (!('salawatCount' in data) || (data.salawatCount is number && data.salawatCount >= 0 && data.salawatCount <= 1000000))
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidCustomDhikr(data, userId) {
+      return data.keys().hasAll(['uid', 'category', 'title', 'text', 'target', 'reference', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'category', 'title', 'text', 'target', 'reference', 'createdAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.category is string && data.category in ['morning', 'evening', 'after_prayer', 'sleep', 'hisn_selected', 'duas']
+        && data.title is string && data.title.size() <= 120
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.target is number && data.target >= 1 && data.target <= 10000
+        && data.reference is string && data.reference.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPushSubscription(data, userId, deviceId) {
+      return data.keys().hasAll([
+          'uid', 'deviceId', 'token', 'cityNameAr', 'lat', 'lng',
+          'timeZone', 'methodId', 'asrSchool', 'enabled', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'deviceId', 'token', 'cityNameAr', 'lat', 'lng',
+          'timeZone', 'methodId', 'asrSchool', 'enabled', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.deviceId is string && data.deviceId == deviceId && data.deviceId.size() <= 128
+        && data.token is string && data.token.size() >= 1 && data.token.size() <= 512
+        && data.cityNameAr is string && data.cityNameAr.size() >= 1 && data.cityNameAr.size() <= 120
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.timeZone is string && data.timeZone.size() >= 1 && data.timeZone.size() <= 80
+        && data.methodId is string && data.methodId in ['UmmAlQura', 'Egypt', 'MWL', 'ISNA', 'Karachi']
+        && data.asrSchool is string && data.asrSchool in ['Standard', 'Hanafi']
+        && data.enabled is bool
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAppReview(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'authorName', 'rating', 'highlightCategory', 'comment',
+          'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'authorName', 'rating', 'highlightCategory', 'comment',
+          'isPublic', 'likesCount',
+          'commitmentStageId', 'commitmentPoints', 'commitmentStreakDays', 'isVerifiedAccount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.highlightCategory is string && data.highlightCategory in ['quran', 'prayers', 'radio', 'adhkar', 'tasbih', 'comfort']
+        && data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 400
+        && data.isPublic is bool && data.isPublic == true
+        && (!('likesCount' in data) || (data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 10000000))
+        && (!('commitmentStageId' in data) || (data.commitmentStageId is string && data.commitmentStageId in [
+          'seed', 'steady', 'consistent', 'perseverant', 'radiant', 'exemplar'
+        ]))
+        && (!('commitmentPoints' in data) || (data.commitmentPoints is int && data.commitmentPoints >= 0 && data.commitmentPoints <= 1000000))
+        && (!('commitmentStreakDays' in data) || (data.commitmentStreakDays is int && data.commitmentStreakDays >= 0 && data.commitmentStreakDays <= 10000))
+        && (!('isVerifiedAccount' in data) || data.isVerifiedAccount is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppReviewLike(data, reviewId, likerUid) {
+      return data.keys().hasAll(['uid', 'reviewUid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'reviewUid', 'createdAt'])
+        && data.uid is string && data.uid == likerUid && data.uid.size() <= 128
+        && data.reviewUid is string && data.reviewUid == reviewId && data.reviewUid.size() <= 128
+        && data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function safeReviewLikesCount(data) {
+      return ('likesCount' in data && data.likesCount is int) ? data.likesCount : 0;
+    }
+
+    function isValidAppVisitor(data, deviceId) {
+      return data.keys().hasAll([
+          'deviceId', 'firstDateKey', 'lastDateKey', 'visitDaysCount',
+          'hasSignedIn', 'isInstalledPwa', 'platform', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'deviceId', 'firstDateKey', 'lastDateKey', 'visitDaysCount',
+          'hasSignedIn', 'isInstalledPwa', 'platform',
+          'deviceName', 'osName', 'browserName', 'screenInfo',
+          'hardwareInfo', 'localeZone', 'networkType', 'appVersion',
+          'gpuInfo', 'entryHost', 'isRealHardware',
+          'cityNameAr', 'notificationsGranted', 'userEmail',
+          'userDisplayName', 'lastSeenIso', 'updatedAt'
+        ])
+        && data.deviceId is string && data.deviceId == deviceId && data.deviceId.size() >= 6 && data.deviceId.size() <= 128
+        && data.firstDateKey is string && data.firstDateKey.size() == 10 && data.firstDateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.lastDateKey is string && data.lastDateKey.size() == 10 && data.lastDateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.visitDaysCount is int && data.visitDaysCount >= 1 && data.visitDaysCount <= 100000
+        && data.hasSignedIn is bool
+        && data.isInstalledPwa is bool
+        && data.platform is string && data.platform in ['android', 'ios', 'desktop', 'other']
+        && (!('deviceName' in data) || (data.deviceName is string && data.deviceName.size() <= 120))
+        && (!('osName' in data) || (data.osName is string && data.osName.size() <= 80))
+        && (!('browserName' in data) || (data.browserName is string && data.browserName.size() <= 80))
+        && (!('screenInfo' in data) || (data.screenInfo is string && data.screenInfo.size() <= 80))
+        && (!('hardwareInfo' in data) || (data.hardwareInfo is string && data.hardwareInfo.size() <= 160))
+        && (!('localeZone' in data) || (data.localeZone is string && data.localeZone.size() <= 120))
+        && (!('networkType' in data) || (data.networkType is string && data.networkType.size() <= 64))
+        && (!('appVersion' in data) || (data.appVersion is string && data.appVersion.size() <= 32))
+        && (!('gpuInfo' in data) || (data.gpuInfo is string && data.gpuInfo.size() <= 120))
+        && (!('entryHost' in data) || (data.entryHost is string && data.entryHost.size() <= 64))
+        && (!('isRealHardware' in data) || data.isRealHardware is bool)
+        && (!('cityNameAr' in data) || (data.cityNameAr is string && data.cityNameAr.size() <= 80))
+        && (!('notificationsGranted' in data) || data.notificationsGranted is bool)
+        && (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 120 && (data.userEmail == '' || (isSignedIn() && request.auth.token.email is string && data.userEmail.lower() == request.auth.token.email.lower()))))
+        && (!('userDisplayName' in data) || (data.userDisplayName is string && data.userDisplayName.size() <= 80))
+        && (!('lastSeenIso' in data) || (data.lastSeenIso is string && data.lastSeenIso.size() <= 40))
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidOwnerContent(data, itemId) {
+      return data.keys().hasAll([
+          'id', 'kind', 'title', 'body', 'reference', 'ctaTab',
+          'isPinned', 'isActive', 'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'kind', 'title', 'body', 'reference', 'ctaTab',
+          'actionUrl', 'ctaLabel', 'imageUrl',
+          'isPinned', 'isActive', 'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == itemId && data.id.size() >= 1 && data.id.size() <= 128
+        && data.kind is string && data.kind in ['broadcast', 'quote', 'dhikr', 'dua', 'promo']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1500
+        && data.reference is string && data.reference.size() <= 160
+        && data.ctaTab is string && data.ctaTab in ['none', 'home', 'prayers', 'quran', 'radio', 'adhkar', 'tasbih', 'quiz', 'qibla', 'treasures', 'ai_scholar']
+        && (!('actionUrl' in data) || (data.actionUrl is string && data.actionUrl.size() <= 512))
+        && (!('ctaLabel' in data) || (data.ctaLabel is string && data.ctaLabel.size() <= 60))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 512))
+        && data.isPinned is bool
+        && data.isActive is bool
+        && data.authorUid is string && data.authorUid == request.auth.uid && data.authorUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidOwnerVideo(data, videoId) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'videoUrl', 'category',
+          'isPinned', 'isActive', 'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'description', 'videoUrl', 'thumbnailUrl', 'category',
+          'isPinned', 'isActive', 'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == videoId && data.id.size() >= 1 && data.id.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.description is string && data.description.size() <= 800
+        && data.videoUrl is string && data.videoUrl.size() >= 1 && data.videoUrl.size() <= 600
+        && (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 600))
+        && data.category is string && data.category in ['general', 'quran', 'dua', 'reminder', 'announcement']
+        && data.isPinned is bool
+        && data.isActive is bool
+        && data.authorUid is string && data.authorUid == request.auth.uid && data.authorUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidChallenge(data, challengeId) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'dhikrPhrase', 'targetPerUser',
+          'goalTotal', 'totalCompletions', 'participantsCount', 'isActive',
+          'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'description', 'dhikrPhrase', 'targetPerUser',
+          'goalTotal', 'totalCompletions', 'participantsCount', 'isActive',
+          'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == challengeId && data.id.size() >= 1 && data.id.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.description is string && data.description.size() <= 400
+        && data.dhikrPhrase is string && data.dhikrPhrase.size() >= 1 && data.dhikrPhrase.size() <= 300
+        && data.targetPerUser is int && data.targetPerUser >= 1 && data.targetPerUser <= 10000
+        && data.goalTotal is int && data.goalTotal >= 1 && data.goalTotal <= 100000000
+        && data.totalCompletions is int && data.totalCompletions >= 0 && data.totalCompletions <= 1000000000
+        && data.participantsCount is int && data.participantsCount >= 0 && data.participantsCount <= 10000000
+        && data.isActive is bool
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAppPublicStats(data, statId) {
+      return data.keys().hasAll([
+          'statId', 'totalUsers', 'activeToday', 'activeLast7Days',
+          'installedPwaCount', 'signedInCount', 'liveNowCount', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'statId', 'totalUsers', 'activeToday', 'activeLast7Days',
+          'installedPwaCount', 'signedInCount', 'liveNowCount', 'updatedAt'
+        ])
+        && data.statId is string && data.statId == statId && data.statId == 'summary'
+        && data.totalUsers is int && data.totalUsers >= 0 && data.totalUsers <= 100000000
+        && data.activeToday is int && data.activeToday >= 0 && data.activeToday <= 100000000
+        && data.activeLast7Days is int && data.activeLast7Days >= 0 && data.activeLast7Days <= 100000000
+        && data.installedPwaCount is int && data.installedPwaCount >= 0 && data.installedPwaCount <= 100000000
+        && data.signedInCount is int && data.signedInCount >= 0 && data.signedInCount <= 100000000
+        && data.liveNowCount is int && data.liveNowCount >= 0 && data.liveNowCount <= 100000000
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserSettings(incoming(), userId);
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidUserSettings(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'cityId', 'cityNameAr', 'countryAr', 'lat', 'lng', 'timeZone',
+          'methodId', 'asrSchool', 'totalTasbihCount', 'khatmaDays',
+          'khatmaPagesRead', 'bookmarkSurah', 'bookmarkAyah', 'remindersEnabled',
+          'prayerNotificationsEnabled', 'adhanChimeEnabled',
+          'qadaState', 'wirdSettings', 'companionSettings', 'appPrefs', 'mushafTags',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /dailyLogs/{dateKey} {
+        allow get: if isValidId(userId) && isValidId(dateKey) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(dateKey) && isOwner(userId)
+          && isValidDailyLog(incoming(), userId, dateKey);
+        allow update: if isValidId(userId) && isValidId(dateKey) && isOwner(userId)
+          && isValidDailyLog(incoming(), userId, dateKey)
+          && incoming().uid == existing().uid
+          && incoming().dateKey == existing().dateKey
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'completedPrayers', 'adhkarCounts', 'sunnahCompleted', 'tasbihCount', 'salawatCount', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(dateKey) && isOwner(userId);
+      }
+
+      match /customAdhkar/{dhikrId} {
+        allow get: if isValidId(userId) && isValidId(dhikrId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(dhikrId) && isOwner(userId)
+          && isValidCustomDhikr(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(dhikrId) && isOwner(userId)
+          && isValidCustomDhikr(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'title', 'text', 'target', 'reference']);
+        allow delete: if isValidId(userId) && isValidId(dhikrId) && isOwner(userId);
+      }
+
+      match /pushSubscriptions/{deviceId} {
+        allow get: if isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(deviceId) && isOwner(userId)
+          && isValidPushSubscription(incoming(), userId, deviceId);
+        allow update: if isValidId(userId) && isValidId(deviceId) && isOwner(userId)
+          && isValidPushSubscription(incoming(), userId, deviceId)
+          && incoming().uid == existing().uid
+          && incoming().deviceId == existing().deviceId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'token', 'cityNameAr', 'lat', 'lng', 'timeZone',
+            'methodId', 'asrSchool', 'enabled', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+      }
+    }
+
+    match /appReviews/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin() || (resource != null && existing().isPublic == true));
+      allow list: if existing().isPublic == true;
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidAppReview(incoming(), userId)
+        && (!('likesCount' in incoming()) || incoming().likesCount == 0)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidAppReview(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isOwner(userId)
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'authorName', 'rating', 'highlightCategory', 'comment',
+              'commitmentStageId', 'commitmentPoints', 'commitmentStreakDays', 'isVerifiedAccount',
+              'updatedAt'
+            ]))
+          ||
+          (isSignedIn()
+            && existing().isPublic == true
+            && incoming().isPublic == true
+            && incoming().updatedAt == existing().updatedAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount'])
+            && (
+              (incoming().likesCount == safeReviewLikesCount(existing()) + 1
+                && !exists(/databases/$(database)/documents/appReviews/$(userId)/likes/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/appReviews/$(userId)/likes/$(request.auth.uid)))
+              ||
+              (safeReviewLikesCount(existing()) >= 1
+                && incoming().likesCount == safeReviewLikesCount(existing()) - 1
+                && exists(/databases/$(database)/documents/appReviews/$(userId)/likes/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/appReviews/$(userId)/likes/$(request.auth.uid)))
+            ))
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin() || hasSupervisorPerm('canModerateReviews'));
+
+      match /likes/{likerUid} {
+        allow get: if isValidId(userId) && isValidId(likerUid) && isOwner(likerUid);
+        allow list: if isValidId(userId) && isSignedIn() && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(likerUid) && isOwner(likerUid)
+          && isValidAppReviewLike(incoming(), userId, likerUid)
+          && exists(/databases/$(database)/documents/appReviews/$(userId))
+          && get(/databases/$(database)/documents/appReviews/$(userId)).data.isPublic == true
+          && getAfter(/databases/$(database)/documents/appReviews/$(userId)).data.likesCount == safeReviewLikesCount(get(/databases/$(database)/documents/appReviews/$(userId)).data) + 1;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(likerUid) && isOwner(likerUid)
+          && exists(/databases/$(database)/documents/appReviews/$(userId))
+          && safeReviewLikesCount(get(/databases/$(database)/documents/appReviews/$(userId)).data) >= 1
+          && getAfter(/databases/$(database)/documents/appReviews/$(userId)).data.likesCount == safeReviewLikesCount(get(/databases/$(database)/documents/appReviews/$(userId)).data) - 1;
+      }
+    }
+
+    match /appVisitors/{deviceId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(deviceId) && isValidAppVisitor(incoming(), deviceId);
+      allow update: if isValidId(deviceId)
+        && isValidAppVisitor(incoming(), deviceId)
+        && incoming().deviceId == existing().deviceId
+        && incoming().firstDateKey == existing().firstDateKey
+        && incoming().visitDaysCount >= existing().visitDaysCount
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastDateKey', 'visitDaysCount', 'hasSignedIn', 'isInstalledPwa', 'platform',
+          'deviceName', 'osName', 'browserName', 'screenInfo',
+          'hardwareInfo', 'localeZone', 'networkType', 'appVersion',
+          'gpuInfo', 'entryHost', 'isRealHardware',
+          'cityNameAr', 'notificationsGranted', 'userEmail', 'userDisplayName', 'lastSeenIso', 'updatedAt'
+        ]);
+      allow delete: if isValidId(deviceId) && isAdmin();
+    }
+
+    match /appOwnerContent/{itemId} {
+      allow get: if isValidId(itemId) && (isAdmin() || hasSupervisorPerm('canPublishContent') || (resource != null && existing().isActive == true));
+      allow list: if isAdmin() || hasSupervisorPerm('canPublishContent') || existing().isActive == true;
+      allow create: if isValidId(itemId) && (isAdmin() || hasSupervisorPerm('canPublishContent'))
+        && isValidOwnerContent(incoming(), itemId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(itemId) && (isAdmin() || hasSupervisorPerm('canPublishContent'))
+        && isValidOwnerContent(incoming(), itemId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'kind', 'title', 'body', 'reference', 'ctaTab', 'actionUrl', 'ctaLabel', 'imageUrl', 'isPinned', 'isActive', 'authorUid', 'updatedAt'
+        ]);
+      allow delete: if isValidId(itemId) && (isAdmin() || hasSupervisorPerm('canPublishContent'));
+    }
+
+    match /appVideos/{videoId} {
+      allow get: if isValidId(videoId) && (isAdmin() || hasSupervisorPerm('canManageVideos') || (resource != null && existing().isActive == true));
+      allow list: if isAdmin() || hasSupervisorPerm('canManageVideos') || existing().isActive == true;
+      allow create: if isValidId(videoId) && (isAdmin() || hasSupervisorPerm('canManageVideos'))
+        && isValidOwnerVideo(incoming(), videoId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(videoId) && (isAdmin() || hasSupervisorPerm('canManageVideos'))
+        && isValidOwnerVideo(incoming(), videoId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'videoUrl', 'thumbnailUrl', 'category', 'isPinned', 'isActive', 'authorUid', 'updatedAt'
+        ]);
+      allow delete: if isValidId(videoId) && (isAdmin() || hasSupervisorPerm('canManageVideos'));
+    }
+
+    match /appChallenges/{challengeId} {
+      allow get: if isValidId(challengeId) && (isAdmin() || hasSupervisorPerm('canManageChallenges') || (resource != null && existing().isActive == true));
+      allow list: if isAdmin() || hasSupervisorPerm('canManageChallenges') || existing().isActive == true;
+      allow create: if isValidId(challengeId) && (isAdmin() || hasSupervisorPerm('canManageChallenges'))
+        && isValidChallenge(incoming(), challengeId)
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(challengeId)
+        && isValidChallenge(incoming(), challengeId)
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          ((isAdmin() || hasSupervisorPerm('canManageChallenges')) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'dhikrPhrase', 'targetPerUser', 'goalTotal', 'isActive', 'updatedAt'
+          ]))
+          ||
+          (isSignedIn()
+            && existing().isActive == true
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalCompletions', 'participantsCount', 'updatedAt'
+            ])
+            && incoming().totalCompletions >= existing().totalCompletions
+            && incoming().totalCompletions <= existing().totalCompletions + 100
+            && incoming().participantsCount >= existing().participantsCount
+            && incoming().participantsCount <= existing().participantsCount + 1)
+        );
+      allow delete: if isValidId(challengeId) && (isAdmin() || hasSupervisorPerm('canManageChallenges'));
+    }
+
+    match /appPublicStats/{statId} {
+      allow get: if isValidId(statId) && statId == 'summary';
+      allow list: if false;
+      allow create, update: if isValidId(statId) && statId == 'summary' && isAdmin()
+        && isValidAppPublicStats(incoming(), statId);
+      allow delete: if false;
+    }
+
+    match /appSupervisorInvites/{inviteId} {
+      allow get: if isValidId(inviteId)
+        && (isAdmin() || (isSignedIn() && resource != null && existing().email is string && request.auth.token.email is string && existing().email.lower() == request.auth.token.email.lower()));
+      allow list: if isAdmin()
+        || (isSignedIn() && resource.data.email is string && request.auth.token.email is string && resource.data.email.lower() == request.auth.token.email.lower());
+      allow create: if isValidId(inviteId) && isAdmin()
+        && isValidSupervisorInvite(incoming(), inviteId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(inviteId)
+        && isValidSupervisorInvite(incoming(), inviteId)
+        && incoming().id == existing().id
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (isSignedIn()
+            && existing().isActive == true
+            && existing().email is string
+            && request.auth.token.email is string
+            && existing().email.lower() == request.auth.token.email.lower()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['linkedUid', 'updatedAt'])
+            && incoming().linkedUid == request.auth.uid)
+        );
+      allow delete: if isValidId(inviteId) && isAdmin();
+    }
+
+    match /appSupervisors/{supervisorUid} {
+      allow get: if isValidId(supervisorUid) && (isAdmin() || isOwner(supervisorUid) || isActiveSupervisor());
+      allow list: if isAdmin() || isActiveSupervisor();
+      allow create: if isValidId(supervisorUid)
+        && isValidAppSupervisor(incoming(), supervisorUid)
+        && (
+          isAdmin()
+          || (isOwner(supervisorUid)
+            && exists(/databases/$(database)/documents/appSupervisorInvites/$(incoming().inviteId))
+            && get(/databases/$(database)/documents/appSupervisorInvites/$(incoming().inviteId)).data.isActive == true
+            && get(/databases/$(database)/documents/appSupervisorInvites/$(incoming().inviteId)).data.email is string
+            && request.auth.token.email is string
+            && get(/databases/$(database)/documents/appSupervisorInvites/$(incoming().inviteId)).data.email.lower() == request.auth.token.email.lower()
+            && incoming().isActive == get(/databases/$(database)/documents/appSupervisorInvites/$(incoming().inviteId)).data.isActive
+            && incoming().permissions == get(/databases/$(database)/documents/appSupervisorInvites/$(incoming().inviteId)).data.permissions)
+        );
+      allow update: if isValidId(supervisorUid)
+        && isValidAppSupervisor(incoming(), supervisorUid)
+        && incoming().uid == existing().uid
+        && incoming().inviteId == existing().inviteId
+        && (
+          isAdmin()
+          || (isOwner(supervisorUid)
+            && exists(/databases/$(database)/documents/appSupervisorInvites/$(existing().inviteId))
+            && get(/databases/$(database)/documents/appSupervisorInvites/$(existing().inviteId)).data.isActive == true
+            && get(/databases/$(database)/documents/appSupervisorInvites/$(existing().inviteId)).data.email is string
+            && request.auth.token.email is string
+            && get(/databases/$(database)/documents/appSupervisorInvites/$(existing().inviteId)).data.email.lower() == request.auth.token.email.lower()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'roleTitle', 'permissions', 'isActive', 'lastSeenAt', 'updatedAt'])
+            && incoming().isActive == get(/databases/$(database)/documents/appSupervisorInvites/$(existing().inviteId)).data.isActive
+            && incoming().permissions == get(/databases/$(database)/documents/appSupervisorInvites/$(existing().inviteId)).data.permissions)
+        );
+      allow delete: if isValidId(supervisorUid) && isAdmin();
+    }
+
+    match /supervisorChannels/{channelId} {
+      allow get: if isValidId(channelId) && (isAdmin() || (resource != null && isChannelMember(existing())));
+      allow list: if isAdmin() || isChannelMember(resource.data);
+      allow create: if isValidId(channelId)
+        && (isAdmin() || (hasSupervisorPerm('canCreateGroups') && incoming().type == 'group' && incoming().isTeamWide == false))
+        && isValidSupervisorChannel(incoming(), channelId)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(channelId)
+        && isValidSupervisorChannel(incoming(), channelId)
+        && incoming().id == existing().id
+        && incoming().type == existing().type
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'memberUids', 'isTeamWide',
+            'isLocked', 'pinnedMessageId', 'pinnedMessageText', 'pinnedMessageBy', 'announcementBanner',
+            'lastMessageText', 'lastMessageSenderName', 'lastMessageAtMs', 'updatedAt'
+          ]))
+          || (isChannelMember(existing())
+            && hasSupervisorPerm('canPinMessages')
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'pinnedMessageId', 'pinnedMessageText', 'pinnedMessageBy', 'announcementBanner', 'updatedAt'
+            ]))
+          || (isChannelMember(existing())
+            && hasSupervisorPerm('canLockChannels')
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isLocked', 'updatedAt']))
+          || (isChannelMember(existing())
+            && hasSupervisorPerm('canMessageTeam')
+            && (!('isLocked' in existing()) || existing().isLocked != true || hasSupervisorPerm('canLockChannels'))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessageText', 'lastMessageSenderName', 'lastMessageAtMs', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(channelId) && isAdmin();
+
+      match /messages/{messageId} {
+        allow get: if isValidId(channelId) && isValidId(messageId) && canAccessSupervisorChannel(channelId);
+        allow list: if isValidId(channelId) && canAccessSupervisorChannel(channelId);
+        allow create: if isValidId(channelId) && isValidId(messageId)
+          && isValidSupervisorMessage(incoming(), channelId, messageId)
+          && (
+            isAdmin()
+            || (canAccessSupervisorChannel(channelId)
+              && hasSupervisorPerm('canMessageTeam')
+              && (!('isLocked' in get(/databases/$(database)/documents/supervisorChannels/$(channelId)).data)
+                || get(/databases/$(database)/documents/supervisorChannels/$(channelId)).data.isLocked != true
+                || hasSupervisorPerm('canLockChannels'))
+              && ((!('messageType' in incoming()) || incoming().messageType != 'announcement')
+                || hasSupervisorPerm('canSendAnnouncements')))
+          )
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(channelId) && isValidId(messageId)
+          && isValidSupervisorMessage(incoming(), channelId, messageId)
+          && incoming().id == existing().id
+          && incoming().channelId == existing().channelId
+          && incoming().senderUid == existing().senderUid
+          && incoming().createdAt == existing().createdAt
+          && (
+            (canAccessSupervisorChannel(channelId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['reactions']))
+            || ((isAdmin() || existing().senderUid == request.auth.uid)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'editedAtMs']))
+          );
+        allow delete: if isValidId(channelId) && isValidId(messageId)
+          && (isAdmin()
+            || (canAccessSupervisorChannel(channelId) && (existing().senderUid == request.auth.uid || hasSupervisorPerm('canDeleteMessages'))));
+      }
+    }
+
+    function isValidMemberNumber(num) {
+      return num is string && num.matches('^[0-9]{6}$');
+    }
+
+    function isValidCommunitySpace(data, spaceId) {
+      return data.keys().hasAll([
+          'id', 'type', 'title', 'creatorUid', 'creatorName', 'creatorMemberNumber',
+          'memberUids', 'memberNumbers', 'isPublic', 'isLocked', 'isSuspended', 'isFeatured',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'title', 'description', 'creatorUid', 'creatorName', 'creatorMemberNumber',
+          'memberUids', 'memberNumbers', 'memberNames',
+          'isPublic', 'isLocked', 'isSuspended', 'isFeatured',
+          'pinnedMessageId', 'pinnedMessageText', 'pinnedMessageBy',
+          'lastMessageText', 'lastMessageSenderName', 'lastMessageAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == spaceId && data.id.size() >= 1 && data.id.size() <= 128
+        && data.type is string && data.type in ['channel', 'group']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && data.creatorUid is string && data.creatorUid.size() >= 1 && data.creatorUid.size() <= 128
+        && data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 80
+        && isValidMemberNumber(data.creatorMemberNumber)
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 100
+        && data.memberNumbers is list && data.memberNumbers.size() >= 1 && data.memberNumbers.size() <= 100
+        && (!('memberNames' in data) || (data.memberNames is map && data.memberNames.keys().size() <= 100))
+        && data.isPublic is bool
+        && data.isLocked is bool
+        && data.isSuspended is bool
+        && data.isFeatured is bool
+        && (!('pinnedMessageId' in data) || (data.pinnedMessageId is string && data.pinnedMessageId.size() <= 128))
+        && (!('pinnedMessageText' in data) || (data.pinnedMessageText is string && data.pinnedMessageText.size() <= 300))
+        && (!('pinnedMessageBy' in data) || (data.pinnedMessageBy is string && data.pinnedMessageBy.size() <= 80))
+        && (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() <= 400))
+        && (!('lastMessageSenderName' in data) || (data.lastMessageSenderName is string && data.lastMessageSenderName.size() <= 80))
+        && (!('lastMessageAtMs' in data) || (data.lastMessageAtMs is number && data.lastMessageAtMs >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidCommunityMessage(data, spaceId, messageId) {
+      return data.keys().hasAll([
+          'id', 'spaceId', 'senderUid', 'senderName', 'senderMemberNumber', 'senderRole', 'text', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'spaceId', 'senderUid', 'senderName', 'senderMemberNumber', 'senderRole',
+          'text', 'messageType', 'replyToId', 'replyToText', 'replyToSender',
+          'reactions', 'editedAtMs', 'createdAt'
+        ])
+        && data.id is string && data.id == messageId && data.id.size() >= 1 && data.id.size() <= 128
+        && data.spaceId is string && data.spaceId == spaceId
+        && data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && isValidMemberNumber(data.senderMemberNumber)
+        && data.senderRole is string && data.senderRole in ['owner', 'creator', 'member']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1500
+        && (!('messageType' in data) || (data.messageType is string && data.messageType in ['text', 'announcement', 'task', 'dua']))
+        && (!('replyToId' in data) || (data.replyToId is string && data.replyToId.size() <= 128))
+        && (!('replyToText' in data) || (data.replyToText is string && data.replyToText.size() <= 240))
+        && (!('replyToSender' in data) || (data.replyToSender is string && data.replyToSender.size() <= 80))
+        && (!('reactions' in data) || (data.reactions is map && data.reactions.keys().size() <= 10))
+        && (!('editedAtMs' in data) || (data.editedAtMs is number && data.editedAtMs >= 0))
+        && data.createdAt is timestamp;
+    }
+
+    function canReadCommunitySpaceData(data) {
+      return isAdmin()
+        || (isSignedIn() && (
+          data.creatorUid == request.auth.uid
+          || (data.memberUids is list && request.auth.uid in data.memberUids)
+          || (data.isPublic == true && data.isSuspended != true)
+        ));
+    }
+
+    function canAccessCommunitySpace(spaceId) {
+      return isAdmin()
+        || (isSignedIn()
+          && exists(/databases/$(database)/documents/communitySpaces/$(spaceId))
+          && canReadCommunitySpaceData(get(/databases/$(database)/documents/communitySpaces/$(spaceId)).data));
+    }
+
+    function isValidHomeBoard(data, configId) {
+      return configId == 'homeBoard'
+        && data.keys().hasAll(['id', 'showPrayerStrip', 'showShortcutsStrip', 'showFeaturedCard', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'showPrayerStrip', 'showShortcutsStrip', 'showFeaturedCard',
+          'featuredBadge', 'featuredTitle', 'featuredBody', 'featuredActionType', 'featuredSpaceId',
+          'dailyGoalEnabled', 'dailyGoalTitle', 'dailyGoalSubtitle', 'dailyGoalTarget',
+          'bannerEnabled', 'bannerText',
+          'aiAssistantEnabled', 'communityChatEnabled', 'allowNewSpacesCreation',
+          'floatingButtonsLocked', 'maintenanceMode', 'maintenanceMessage',
+          'globalFloatNotice', 'ownerFeaturedSurah', 'taahadFeaturedEnabled',
+          'updatedAt'
+        ])
+        && data.id == 'homeBoard'
+        && data.showPrayerStrip is bool
+        && data.showShortcutsStrip is bool
+        && data.showFeaturedCard is bool
+        && (!('featuredBadge' in data) || (data.featuredBadge is string && data.featuredBadge.size() <= 60))
+        && (!('featuredTitle' in data) || (data.featuredTitle is string && data.featuredTitle.size() <= 120))
+        && (!('featuredBody' in data) || (data.featuredBody is string && data.featuredBody.size() <= 400))
+        && (!('featuredActionType' in data) || (data.featuredActionType is string && data.featuredActionType in [
+          'none', 'chat', 'quran', 'taahad', 'prayers', 'adhkar', 'tasbih', 'qibla', 'quiz', 'radio', 'ai_scholar'
+        ]))
+        && (!('featuredSpaceId' in data) || (data.featuredSpaceId is string && data.featuredSpaceId.size() <= 128))
+        && (!('dailyGoalEnabled' in data) || data.dailyGoalEnabled is bool)
+        && (!('dailyGoalTitle' in data) || (data.dailyGoalTitle is string && data.dailyGoalTitle.size() <= 120))
+        && (!('dailyGoalSubtitle' in data) || (data.dailyGoalSubtitle is string && data.dailyGoalSubtitle.size() <= 240))
+        && (!('dailyGoalTarget' in data) || (data.dailyGoalTarget is number && data.dailyGoalTarget >= 0 && data.dailyGoalTarget <= 100000))
+        && (!('bannerEnabled' in data) || data.bannerEnabled is bool)
+        && (!('bannerText' in data) || (data.bannerText is string && data.bannerText.size() <= 240))
+        && (!('aiAssistantEnabled' in data) || data.aiAssistantEnabled is bool)
+        && (!('communityChatEnabled' in data) || data.communityChatEnabled is bool)
+        && (!('allowNewSpacesCreation' in data) || data.allowNewSpacesCreation is bool)
+        && (!('floatingButtonsLocked' in data) || data.floatingButtonsLocked is bool)
+        && (!('maintenanceMode' in data) || data.maintenanceMode is bool)
+        && (!('maintenanceMessage' in data) || (data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300))
+        && (!('globalFloatNotice' in data) || (data.globalFloatNotice is string && data.globalFloatNotice.size() <= 200))
+        && (!('ownerFeaturedSurah' in data) || (data.ownerFeaturedSurah is number && data.ownerFeaturedSurah >= 1 && data.ownerFeaturedSurah <= 114))
+        && (!('taahadFeaturedEnabled' in data) || data.taahadFeaturedEnabled is bool)
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    match /memberNumbers/{memberNumber} {
+      allow get: if isSignedIn() && isValidMemberNumber(memberNumber);
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidMemberNumber(memberNumber)
+        && incoming().keys().hasAll(['memberNumber', 'uid', 'displayName', 'createdAt'])
+        && incoming().keys().hasOnly(['memberNumber', 'uid', 'displayName', 'createdAt'])
+        && incoming().memberNumber == memberNumber
+        && incoming().uid == request.auth.uid
+        && incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 80
+        && incoming().createdAt is timestamp && incoming().createdAt == request.time;
+      allow update: if isValidMemberNumber(memberNumber)
+        && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid))
+        && incoming().keys().hasAll(['memberNumber', 'uid', 'displayName', 'createdAt'])
+        && incoming().keys().hasOnly(['memberNumber', 'uid', 'displayName', 'createdAt'])
+        && incoming().memberNumber == existing().memberNumber
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 80;
+      allow delete: if isValidMemberNumber(memberNumber) && isAdmin();
+    }
+
+    match /userPublicProfiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll(['uid', 'memberNumber', 'displayName', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'memberNumber', 'displayName', 'updatedAt'])
+        && incoming().uid == userId
+        && isValidMemberNumber(incoming().memberNumber)
+        && incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 80
+        && incoming().updatedAt is timestamp && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && incoming().keys().hasAll(['uid', 'memberNumber', 'displayName', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'memberNumber', 'displayName', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().memberNumber == existing().memberNumber
+        && incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 80
+        && incoming().updatedAt is timestamp && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /communitySpaces/{spaceId} {
+      allow get: if isValidId(spaceId) && (isAdmin() || (resource != null && canReadCommunitySpaceData(existing())));
+      allow list: if isAdmin() || canReadCommunitySpaceData(resource.data);
+      allow create: if isValidId(spaceId)
+        && isSignedIn()
+        && isValidCommunitySpace(incoming(), spaceId)
+        && incoming().creatorUid == request.auth.uid
+        && request.auth.uid in incoming().memberUids
+        && incoming().isSuspended == false
+        && incoming().isFeatured == false
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(spaceId)
+        && isValidCommunitySpace(incoming(), spaceId)
+        && incoming().id == existing().id
+        && incoming().type == existing().type
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().creatorMemberNumber == existing().creatorMemberNumber
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (isSignedIn()
+            && existing().creatorUid == request.auth.uid
+            && existing().isSuspended != true
+            && incoming().isSuspended == existing().isSuspended
+            && incoming().isFeatured == existing().isFeatured
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'memberUids', 'memberNumbers', 'memberNames',
+              'isPublic', 'isLocked', 'pinnedMessageId', 'pinnedMessageText', 'pinnedMessageBy',
+              'lastMessageText', 'lastMessageSenderName', 'lastMessageAtMs', 'updatedAt'
+            ]))
+          || (isSignedIn()
+            && existing().isSuspended != true
+            && existing().type == 'group'
+            && existing().isLocked != true
+            && request.auth.uid in existing().memberUids
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessageText', 'lastMessageSenderName', 'lastMessageAtMs', 'updatedAt'
+            ]))
+          || (isSignedIn()
+            && existing().isSuspended != true
+            && existing().isPublic == true
+            && !(request.auth.uid in existing().memberUids)
+            && request.auth.uid in incoming().memberUids
+            && incoming().memberUids.hasAll(existing().memberUids)
+            && incoming().memberUids.size() == existing().memberUids.size() + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberUids', 'memberNumbers', 'memberNames', 'updatedAt'
+            ]))
+          || (isSignedIn()
+            && request.auth.uid in existing().memberUids
+            && existing().creatorUid != request.auth.uid
+            && !(request.auth.uid in incoming().memberUids)
+            && existing().memberUids.hasAll(incoming().memberUids)
+            && incoming().memberUids.size() == existing().memberUids.size() - 1
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberUids', 'memberNumbers', 'memberNames', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(spaceId) && (isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid));
+
+      match /messages/{messageId} {
+        allow get: if isValidId(spaceId) && isValidId(messageId) && canAccessCommunitySpace(spaceId);
+        allow list: if isValidId(spaceId) && canAccessCommunitySpace(spaceId);
+        allow create: if isValidId(spaceId) && isValidId(messageId)
+          && isValidCommunityMessage(incoming(), spaceId, messageId)
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && (
+            (isAdmin() && incoming().senderRole == 'owner')
+            || (isSignedIn()
+              && exists(/databases/$(database)/documents/communitySpaces/$(spaceId))
+              && get(/databases/$(database)/documents/communitySpaces/$(spaceId)).data.isSuspended != true
+              && (
+                (get(/databases/$(database)/documents/communitySpaces/$(spaceId)).data.creatorUid == request.auth.uid
+                  && incoming().senderRole == 'creator')
+                || (get(/databases/$(database)/documents/communitySpaces/$(spaceId)).data.type == 'group'
+                  && get(/databases/$(database)/documents/communitySpaces/$(spaceId)).data.isLocked != true
+                  && request.auth.uid in get(/databases/$(database)/documents/communitySpaces/$(spaceId)).data.memberUids
+                  && incoming().senderRole == 'member')
+              ))
+          );
+        allow update: if isValidId(spaceId) && isValidId(messageId)
+          && isValidCommunityMessage(incoming(), spaceId, messageId)
+          && incoming().id == existing().id
+          && incoming().spaceId == existing().spaceId
+          && incoming().senderUid == existing().senderUid
+          && incoming().senderMemberNumber == existing().senderMemberNumber
+          && incoming().createdAt == existing().createdAt
+          && (
+            (canAccessCommunitySpace(spaceId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['reactions']))
+            || ((isAdmin() || (isSignedIn() && existing().senderUid == request.auth.uid))
+              && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'editedAtMs']))
+          );
+        allow delete: if isValidId(spaceId) && isValidId(messageId)
+          && (
+            isAdmin()
+            || (isSignedIn() && existing().senderUid == request.auth.uid)
+            || (isSignedIn()
+              && exists(/databases/$(database)/documents/communitySpaces/$(spaceId))
+              && get(/databases/$(database)/documents/communitySpaces/$(spaceId)).data.creatorUid == request.auth.uid)
+          );
+      }
+    }
+
+    match /appPublicConfig/{configId} {
+      allow get: if configId == 'homeBoard';
+      allow list: if false;
+      allow create, update: if configId == 'homeBoard' && isAdmin() && isValidHomeBoard(incoming(), configId);
+      allow delete: if configId == 'homeBoard' && isAdmin();
+    }
+  }
+}

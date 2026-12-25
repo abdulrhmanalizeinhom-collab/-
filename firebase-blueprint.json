@@ -1,0 +1,1433 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User worship preferences, location, notification settings, tasbih total, khatma progress, Quran bookmark, Qada tracker, Wird, and Personal Companion settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cityId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "cityNameAr": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "countryAr": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "timeZone": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "methodId": {
+          "type": "string",
+          "enum": ["UmmAlQura", "Egypt", "MWL", "ISNA", "Karachi"]
+        },
+        "asrSchool": {
+          "type": "string",
+          "enum": ["Standard", "Hanafi"]
+        },
+        "totalTasbihCount": {
+          "type": "number"
+        },
+        "khatmaDays": {
+          "type": "number"
+        },
+        "khatmaPagesRead": {
+          "type": "number"
+        },
+        "bookmarkSurah": {
+          "type": "number"
+        },
+        "bookmarkAyah": {
+          "type": "number"
+        },
+        "remindersEnabled": {
+          "type": "boolean"
+        },
+        "prayerNotificationsEnabled": {
+          "type": "boolean"
+        },
+        "adhanChimeEnabled": {
+          "type": "boolean"
+        },
+        "qadaState": {
+          "type": "object"
+        },
+        "wirdSettings": {
+          "type": "object"
+        },
+        "companionSettings": {
+          "type": "object"
+        },
+        "appPrefs": {
+          "type": "object"
+        },
+        "mushafTags": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "cityId",
+        "cityNameAr",
+        "countryAr",
+        "lat",
+        "lng",
+        "timeZone",
+        "methodId",
+        "asrSchool",
+        "totalTasbihCount",
+        "khatmaDays",
+        "khatmaPagesRead",
+        "remindersEnabled",
+        "updatedAt"
+      ]
+    },
+    "DailyWorshipLog": {
+      "title": "DailyWorshipLog",
+      "description": "Per-day obligatory prayer completion, Adhkar repetition counters, Sunnah checklist, and daily Tasbih/Salawat counts.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "completedPrayers": {
+          "type": "object"
+        },
+        "adhkarCounts": {
+          "type": "object"
+        },
+        "sunnahCompleted": {
+          "type": "object"
+        },
+        "tasbihCount": {
+          "type": "number"
+        },
+        "salawatCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "dateKey",
+        "completedPrayers",
+        "adhkarCounts",
+        "updatedAt"
+      ]
+    },
+    "CustomDhikr": {
+      "title": "CustomDhikr",
+      "description": "User-created custom Adhkar or Duas.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["morning", "evening", "after_prayer", "sleep", "hisn_selected", "duas"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "target": {
+          "type": "number"
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "category",
+        "title",
+        "text",
+        "target",
+        "reference",
+        "createdAt"
+      ]
+    },
+    "PushSubscription": {
+      "title": "PushSubscription",
+      "description": "Registered browser FCM push subscription and prayer calculation schedule parameters per user device.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cityNameAr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "timeZone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "methodId": {
+          "type": "string",
+          "enum": ["UmmAlQura", "Egypt", "MWL", "ISNA", "Karachi"]
+        },
+        "asrSchool": {
+          "type": "string",
+          "enum": ["Standard", "Hanafi"]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "deviceId",
+        "token",
+        "cityNameAr",
+        "lat",
+        "lng",
+        "timeZone",
+        "methodId",
+        "asrSchool",
+        "enabled",
+        "updatedAt"
+      ]
+    },
+    "AppReview": {
+      "title": "AppReview",
+      "description": "Public non-PII user star rating, favorite feature highlight, and written review of the app.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Author Firebase Auth UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "rating": {
+          "type": "number"
+        },
+        "highlightCategory": {
+          "type": "string",
+          "enum": ["quran", "prayers", "radio", "adhkar", "tasbih", "comfort"]
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "likesCount": {
+          "type": "number"
+        },
+        "commitmentStageId": {
+          "type": "string",
+          "enum": ["seed", "steady", "consistent", "perseverant", "radiant", "exemplar"]
+        },
+        "commitmentPoints": {
+          "type": "number"
+        },
+        "commitmentStreakDays": {
+          "type": "number"
+        },
+        "isVerifiedAccount": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "authorName",
+        "rating",
+        "highlightCategory",
+        "comment",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppReviewLike": {
+      "title": "AppReviewLike",
+      "description": "Individual verified user like on a public AppReview, atomically paired with likesCount on the parent review.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "reviewUid",
+        "createdAt"
+      ]
+    },
+    "AppVisitor": {
+      "title": "AppVisitor",
+      "description": "Device usage heartbeat and detailed device diagnostics readable only by the verified app owner.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "firstDateKey": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "lastDateKey": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "visitDaysCount": {
+          "type": "number"
+        },
+        "hasSignedIn": {
+          "type": "boolean"
+        },
+        "isInstalledPwa": {
+          "type": "boolean"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["android", "ios", "desktop", "other"]
+        },
+        "deviceName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "osName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "browserName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "screenInfo": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "cityNameAr": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "notificationsGranted": {
+          "type": "boolean"
+        },
+        "userEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "userDisplayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "lastSeenIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "hardwareInfo": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "localeZone": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "networkType": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "appVersion": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "gpuInfo": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "entryHost": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "isRealHardware": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "deviceId",
+        "firstDateKey",
+        "lastDateKey",
+        "visitDaysCount",
+        "hasSignedIn",
+        "isInstalledPwa",
+        "platform",
+        "updatedAt"
+      ]
+    },
+    "OwnerContentItem": {
+      "title": "OwnerContentItem",
+      "description": "Global curated broadcast messages, quotes, Adhkar, and Duas published by the verified app owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["broadcast", "quote", "dhikr", "dua", "promo"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "ctaTab": {
+          "type": "string",
+          "enum": ["none", "home", "prayers", "quran", "radio", "adhkar", "tasbih", "quiz", "qibla", "treasures", "ai_scholar"]
+        },
+        "actionUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "ctaLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "body",
+        "reference",
+        "ctaTab",
+        "isPinned",
+        "isActive",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OwnerVideoItem": {
+      "title": "OwnerVideoItem",
+      "description": "Videos published by the verified app owner for all users, with offline metadata cache support.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "videoUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "category": {
+          "type": "string",
+          "enum": ["general", "quran", "dua", "reminder", "announcement"]
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "videoUrl",
+        "category",
+        "isPinned",
+        "isActive",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityChallenge": {
+      "title": "CommunityChallenge",
+      "description": "Interactive 24/7 community Dhikr and worship challenges created by the verified app owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "dhikrPhrase": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "targetPerUser": {
+          "type": "number"
+        },
+        "goalTotal": {
+          "type": "number"
+        },
+        "totalCompletions": {
+          "type": "number"
+        },
+        "participantsCount": {
+          "type": "number"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "dhikrPhrase",
+        "targetPerUser",
+        "goalTotal",
+        "totalCompletions",
+        "participantsCount",
+        "isActive",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppPublicStats": {
+      "title": "AppPublicStats",
+      "description": "Public aggregate user counts (no PII) published for all visitors of the app.",
+      "type": "object",
+      "properties": {
+        "statId": {
+          "type": "string",
+          "enum": ["summary"]
+        },
+        "totalUsers": {
+          "type": "number"
+        },
+        "activeToday": {
+          "type": "number"
+        },
+        "activeLast7Days": {
+          "type": "number"
+        },
+        "installedPwaCount": {
+          "type": "number"
+        },
+        "signedInCount": {
+          "type": "number"
+        },
+        "liveNowCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "statId",
+        "totalUsers",
+        "activeToday",
+        "activeLast7Days",
+        "installedPwaCount",
+        "signedInCount",
+        "liveNowCount",
+        "updatedAt"
+      ]
+    },
+    "SupervisorInvite": {
+      "title": "SupervisorInvite",
+      "description": "Owner-managed supervisor invitation linking a verified email address to granular studio permissions.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "roleTitle": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "permissions": {
+          "type": "object"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "linkedUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "name",
+        "roleTitle",
+        "permissions",
+        "isActive",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppSupervisor": {
+      "title": "AppSupervisor",
+      "description": "Claimed active supervisor profile without email PII storing effective permissions enforced across rules and backend.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inviteId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "roleTitle": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "permissions": {
+          "type": "object"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "inviteId",
+        "name",
+        "roleTitle",
+        "permissions",
+        "isActive",
+        "updatedAt"
+      ]
+    },
+    "SupervisorChannel": {
+      "title": "SupervisorChannel",
+      "description": "Private 1-on-1 or group chat channel between the app owner and linked supervisors.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["group", "direct"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "memberUids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "isTeamWide": {
+          "type": "boolean"
+        },
+        "isLocked": {
+          "type": "boolean"
+        },
+        "pinnedMessageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "pinnedMessageText": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "pinnedMessageBy": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "announcementBanner": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastMessageText": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "lastMessageSenderName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "lastMessageAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "title",
+        "memberUids",
+        "isTeamWide",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupervisorMessage": {
+      "title": "SupervisorMessage",
+      "description": "Message inside a private direct or group supervisor channel.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channelId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "senderRole": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["normal", "urgent"]
+        },
+        "messageType": {
+          "type": "string",
+          "enum": ["text", "announcement", "task", "dua"]
+        },
+        "replyToId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "replyToText": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "replyToSender": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "reactions": {
+          "type": "object"
+        },
+        "editedAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "channelId",
+        "senderUid",
+        "senderName",
+        "senderRole",
+        "text",
+        "priority",
+        "createdAt"
+      ]
+    },
+    "MemberNumber": {
+      "title": "MemberNumber",
+      "description": "Maps a unique 6-digit numeric member ID to a user UID and public display name (zero email/phone PII).",
+      "type": "object",
+      "properties": {
+        "memberNumber": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["memberNumber", "uid", "displayName", "createdAt"]
+    },
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Stores a signed-in user's assigned 6-digit numeric member ID and short display name (no email or phone).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberNumber": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "memberNumber", "displayName", "updatedAt"]
+    },
+    "CommunitySpace": {
+      "title": "CommunitySpace",
+      "description": "User-created WhatsApp-style channel or group managed by numeric member IDs and supervised by the owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["channel", "group"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "creatorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "creatorMemberNumber": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$"
+        },
+        "memberUids": {
+          "type": "array"
+        },
+        "memberNumbers": {
+          "type": "array"
+        },
+        "memberNames": {
+          "type": "object"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "isLocked": {
+          "type": "boolean"
+        },
+        "isSuspended": {
+          "type": "boolean"
+        },
+        "isFeatured": {
+          "type": "boolean"
+        },
+        "pinnedMessageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "pinnedMessageText": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "pinnedMessageBy": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "lastMessageText": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "lastMessageSenderName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "lastMessageAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "title",
+        "creatorUid",
+        "creatorName",
+        "creatorMemberNumber",
+        "memberUids",
+        "memberNumbers",
+        "isPublic",
+        "isLocked",
+        "isSuspended",
+        "isFeatured",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityMessage": {
+      "title": "CommunityMessage",
+      "description": "Message inside a user-created community channel or group.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "senderMemberNumber": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$"
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["owner", "creator", "member"]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "messageType": {
+          "type": "string",
+          "enum": ["text", "announcement", "task", "dua"]
+        },
+        "replyToId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "replyToText": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "replyToSender": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "reactions": {
+          "type": "object"
+        },
+        "editedAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "spaceId",
+        "senderUid",
+        "senderName",
+        "senderMemberNumber",
+        "senderRole",
+        "text",
+        "createdAt"
+      ]
+    },
+    "OwnerHomeBoard": {
+      "title": "OwnerHomeBoard",
+      "description": "Owner-supervised Home screen configuration controlling prayer strip prominence, featured card, daily goal, and announcement ribbon.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "showPrayerStrip": {
+          "type": "boolean"
+        },
+        "showShortcutsStrip": {
+          "type": "boolean"
+        },
+        "showFeaturedCard": {
+          "type": "boolean"
+        },
+        "featuredBadge": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "featuredTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "featuredBody": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "featuredActionType": {
+          "type": "string",
+          "enum": ["none", "chat", "quran", "taahad", "prayers", "adhkar", "tasbih", "qibla", "quiz", "radio", "ai_scholar"]
+        },
+        "featuredSpaceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "dailyGoalEnabled": {
+          "type": "boolean"
+        },
+        "dailyGoalTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "dailyGoalSubtitle": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "dailyGoalTarget": {
+          "type": "number"
+        },
+        "bannerEnabled": {
+          "type": "boolean"
+        },
+        "bannerText": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "aiAssistantEnabled": {
+          "type": "boolean"
+        },
+        "communityChatEnabled": {
+          "type": "boolean"
+        },
+        "allowNewSpacesCreation": {
+          "type": "boolean"
+        },
+        "floatingButtonsLocked": {
+          "type": "boolean"
+        },
+        "maintenanceMode": {
+          "type": "boolean"
+        },
+        "maintenanceMessage": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "globalFloatNotice": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "ownerFeaturedSurah": {
+          "type": "number"
+        },
+        "taahadFeaturedEnabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "showPrayerStrip", "showShortcutsStrip", "showFeaturedCard", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserSettings"
+      },
+      "description": "Stores authenticated user's full worship state, prayer location, tasbih, khatma, bookmark, qada tracker, wird settings, companion settings, mushaf tags, and UI preferences."
+    },
+    "/users/{userId}/dailyLogs/{dateKey}": {
+      "schema": {
+        "$ref": "#/entities/DailyWorshipLog"
+      },
+      "description": "Stores daily prayer completion flags, Adhkar repetition counters, Sunnah checklist, and daily Tasbih/Salawat counts per calendar date."
+    },
+    "/users/{userId}/customAdhkar/{dhikrId}": {
+      "schema": {
+        "$ref": "#/entities/CustomDhikr"
+      },
+      "description": "Stores user-authored custom Adhkar and Duas."
+    },
+    "/users/{userId}/pushSubscriptions/{deviceId}": {
+      "schema": {
+        "$ref": "#/entities/PushSubscription"
+      },
+      "description": "Stores active FCM browser push tokens and city calculation coordinates per device."
+    },
+    "/appReviews/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AppReview"
+      },
+      "description": "Stores verified user ratings (1-5 stars), favorite feature category, public non-PII reviews, and likes counter."
+    },
+    "/appReviews/{reviewId}/likes/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AppReviewLike"
+      },
+      "description": "Stores per-user likes for public reviews atomically paired with likesCount."
+    },
+    "/appVisitors/{deviceId}": {
+      "schema": {
+        "$ref": "#/entities/AppVisitor"
+      },
+      "description": "Stores anonymous device visit pings readable only by the verified app owner for usage statistics."
+    },
+    "/appOwnerContent/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/OwnerContentItem"
+      },
+      "description": "Stores verified owner and authorized supervisor broadcasts, promotions, curated quotes, Adhkar, and Duas displayed to all users."
+    },
+    "/appVideos/{videoId}": {
+      "schema": {
+        "$ref": "#/entities/OwnerVideoItem"
+      },
+      "description": "Stores verified owner and authorized supervisor videos displayed to all users inside the app."
+    },
+    "/appChallenges/{challengeId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityChallenge"
+      },
+      "description": "Stores interactive 24/7 community Dhikr challenges published by the verified app owner or authorized supervisors."
+    },
+    "/appPublicStats/{statId}": {
+      "schema": {
+        "$ref": "#/entities/AppPublicStats"
+      },
+      "description": "Stores non-PII aggregate user counters (total users, active today, installed apps, verified accounts) readable by all visitors."
+    },
+    "/appSupervisorInvites/{inviteId}": {
+      "schema": {
+        "$ref": "#/entities/SupervisorInvite"
+      },
+      "description": "Stores owner-created supervisor email invitations and granular permission matrices."
+    },
+    "/appSupervisors/{supervisorUid}": {
+      "schema": {
+        "$ref": "#/entities/AppSupervisor"
+      },
+      "description": "Stores linked supervisor profiles (no email PII) and active permissions checked across rules."
+    },
+    "/supervisorChannels/{channelId}": {
+      "schema": {
+        "$ref": "#/entities/SupervisorChannel"
+      },
+      "description": "Stores private direct and group channels between the owner and active supervisors."
+    },
+    "/supervisorChannels/{channelId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/SupervisorMessage"
+      },
+      "description": "Stores messages exchanged inside private or group supervisor channels."
+    },
+    "/memberNumbers/{memberNumber}": {
+      "schema": {
+        "$ref": "#/entities/MemberNumber"
+      },
+      "description": "Exact 6-digit numeric member ID lookup directory containing no email or phone PII."
+    },
+    "/userPublicProfiles/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserPublicProfile"
+      },
+      "description": "Maps a user UID to their permanent 6-digit numeric member ID."
+    },
+    "/communitySpaces/{spaceId}": {
+      "schema": {
+        "$ref": "#/entities/CommunitySpace"
+      },
+      "description": "User-created public or private channels and groups using numeric member IDs, fully supervised by the owner."
+    },
+    "/communitySpaces/{spaceId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityMessage"
+      },
+      "description": "Messages inside community channels and groups."
+    },
+    "/appPublicConfig/{configId}": {
+      "schema": {
+        "$ref": "#/entities/OwnerHomeBoard"
+      },
+      "description": "Public non-PII Home screen widget configuration managed exclusively by the owner."
+    }
+  }
+}

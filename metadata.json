@@ -1,0 +1,10 @@
+{
+  "name": "الحمدلله — رفيق المسلم اليومي",
+  "description": "تطبيق إسلامي شامل لمواقيت الصلاة، القرآن الكريم، الأذكار، المسبحة الإلكترونية، واتجاه القبلة.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
