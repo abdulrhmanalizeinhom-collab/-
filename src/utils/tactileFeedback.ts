@@ -15,6 +15,7 @@ export interface BackdropPresetMeta {
   subtitleAr: string;
   swatchLight: string;
   swatchDark: string;
+  thumbnailUrl?: string;
 }
 
 export const BACKDROP_PRESETS: BackdropPresetMeta[] = [
@@ -24,6 +25,7 @@ export const BACKDROP_PRESETS: BackdropPresetMeta[] = [
     subtitleAr: 'أقواس إسلامية زمردية بإضاءة فوانيس ذهبية دافئة',
     swatchLight: 'linear-gradient(135deg, #0D5D4C 0%, #3E8E7E 45%, #E7C475 100%)',
     swatchDark: 'linear-gradient(135deg, #04322A 0%, #0C5A4C 52%, #D4AF5A 100%)',
+    thumbnailUrl: '/assets/backgrounds/emerald_sanctuary.jpg',
   },
   {
     id: 'duha_warmth',
@@ -31,6 +33,7 @@ export const BACKDROP_PRESETS: BackdropPresetMeta[] = [
     subtitleAr: 'أشعة شمس صباحية دافئة بين الغيوم والأقواس',
     swatchLight: 'linear-gradient(135deg, #F6D89B 0%, #D9EADF 52%, #B88E46 100%)',
     swatchDark: 'linear-gradient(135deg, #3D2E12 0%, #103528 55%, #C99D46 100%)',
+    thumbnailUrl: '/assets/backgrounds/golden_dawn.jpg',
   },
   {
     id: 'makkah_night',
@@ -38,6 +41,7 @@ export const BACKDROP_PRESETS: BackdropPresetMeta[] = [
     subtitleAr: 'سماء ياقوتية هادئة بهلال ذهبي ونور قمر دافئ',
     swatchLight: 'linear-gradient(135deg, #8DB6CF 0%, #D8E9EF 52%, #EED6A1 100%)',
     swatchDark: 'linear-gradient(135deg, #0A2540 0%, #11415C 55%, #D9B464 100%)',
+    thumbnailUrl: '/assets/backgrounds/makkah_starlight.jpg',
   },
   {
     id: 'emerald_dawn',

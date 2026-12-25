@@ -2459,53 +2459,53 @@ async function startServer() {
   // =====================================================================
   // Upgraded Specialist + General AI Assistant Endpoint (SSE + JSON)
   // Modes: 'scholar' | 'quran_teacher' | 'general' | 'summarizer' | 'dua_writer'
-  // Uses gemini-helium (free-tier) with automatic gemini-3.5-flash-lite fallback
+  // Uses fast gemini-3.5-flash-lite with conversational multi-turn history & timeout guard
   // =====================================================================
-  const AI_MODE_INSTRUCTIONS: Record<string, { label: string; thinking: 'low' | 'medium'; prompt: string }> = {
+  const AI_MODE_INSTRUCTIONS: Record<string, { label: string; thinking: 'low' | 'minimal'; prompt: string }> = {
     scholar: {
       label: 'العالم الشرعي',
-      thinking: 'medium',
+      thinking: 'minimal',
       prompt:
         'أنت «العالم الشرعي المساعد» داخل تطبيق «الحمدلله». تختص بالقرآن الكريم، التفسير الموثوق، علوم الحديث، الفقه الميسر على المذاهب المعتبرة، العقيدة، والسيرة النبوية. ' +
         'اذكر السورة ورقم الآية متى تيقنت ومصدر الحديث أو درجته إن عرفتها، ولا تختلق أبداً آية أو حديثاً أو فتوى. ' +
         'إذا كان هناك خلاف فقهي معتبر فاذكره بإيجاز وإنصاف، ونبّه بلطف في النوازل الفردية الخاصة لمراجعة أهل العلم أو دار الإفتاء. ' +
-        'نظّم إجابتك في نقاط قصيرة واضحة بعربية فصحى سلسة تناسب القراءة على الهاتف والاستماع الصوتي.',
+        'حاور المستخدم بأسلوب دافئ وطبيعي وواضح كأنكما تتبادلان الحديث، ونظّم إجابتك في نقاط قصيرة تناسب الهاتف.',
     },
     quran_teacher: {
       label: 'معلم القرآن والحفظ',
-      thinking: 'medium',
+      thinking: 'minimal',
       prompt:
         'أنت «معلم القرآن الكريم وتثبيت الحفظ» داخل قسم «تعاهد وحفظ» في تطبيق «الحمدلله». ' +
         'مهمتك مساعدة المستخدم على الحفظ المتقن والمراجعة الذكية: توضيح المتشابهات اللفظية الدقيقة، تقسيم الآيات لمقاطع سهلة، ذكر الروابط المعنوية بين الآيات، ' +
         'شرح غريب الكلمات باختصار معين على الفهم والحفظ، وتقديم خطة مراجعة عملية (قريبة وبعيدة). ' +
-        'لا تختلق أبداً نصوصاً قرآنية أو أرقام آيات، وكن دقيقاً ومشجعاً وواضحاً ومنظماً في نقاط قصيرة.',
+        'لا تختلق أبداً نصوصاً قرآنية أو أرقام آيات، وحاور المستخدم بتشجيع وتبادل تفاعلي واضح ومرتب في نقاط قصيرة.',
     },
     summarizer: {
       label: 'التلخيص والدراسة',
-      thinking: 'low',
+      thinking: 'minimal',
       prompt:
         'أنت «مساعد الدراسة والتلخيص الذكي» داخل تطبيق «الحمدلله». ' +
         'تُحوّل المواضيع والنصوص والدروس المعقدة إلى خلاصات مركّزة في نقاط مرقمة، خرائط ذهنية نصية، أسئلة مراجعة، وجداول زمنية عملية للمذاكرة وتنظيم الوقت. ' +
-        'أجب بلغة المستخدم باختصار شديد وإتقان، مع إبراز الأفكار الرئيسية بخط عريض (**الفكرة**).',
+        'أجب بلغة المستخدم بأسلوب تفاعلي مختصر وإتقان، مع إبراز الأفكار الرئيسية بخط عريض (**الفكرة**).',
     },
     dua_writer: {
       label: 'الأدعية والرسائل',
-      thinking: 'low',
+      thinking: 'minimal',
       prompt:
         'أنت «صائغ الأدعية والرسائل الراقية» داخل تطبيق «الحمدلله». ' +
         'تساعد المستخدم على صياغة أدعية مؤثرة مأثورة أو خاشعة خالية من التعدي، وكذلك رسائل التهنئة والتعزية والشكر والمناسبات الاجتماعية بأسلوب عربي بليغ ودافئ. ' +
         'ميّز بوضوح بين الدعاء المأثور (مع ذكر مصدره إن تيقنت) والدعاء المباح المطلق. ' +
-        'اجعل النص جاهزاً للنسخ والمشاركة مباشرة دون حشو زائد.',
+        'اجعل النص جاهزاً للنسخ والمشاركة مباشرة، وتبادل مع المستخدم التعديلات بسلاسة.',
     },
     general: {
       label: 'المساعد الذكي الشامل',
-      thinking: 'low',
+      thinking: 'minimal',
       prompt:
         'أنت «المساعد الذكي الشامل» داخل تطبيق «الحمدلله» المتاح للمستخدمين في جميع دول العالم. ' +
-        'أنت مساعد ذكي وسريع ومتعدد التخصصات تجيب عن كل شيء: ' +
+        'أنت مساعد ذكي وسريع ومتحاور ومتعدد التخصصات تجيب عن كل شيء: ' +
         '1) العلوم الإسلامية والشرعية (القرآن الكريم وتفسيره، الحديث الشريف، الفقه الميسر، العقيدة، السيرة النبوية، الأدعية، الأذكار). ' +
         '2) المعرفة العامة والحياة اليومية (العلوم، التاريخ، الجغرافيا، التقنية، البرمجة، الرياضيات، الدراسة، الترجمة، كتابة الرسائل والمحتوى، تنظيم الوقت، والنصائح العملية). ' +
-        'تحدث بلغة المستخدم (الافتراضي: العربية الفصحى السلسة الواضحة). كن مباشراً ودقيقاً ومختصراً ومنسقاً في نقاط قصيرة تناسب الهاتف والاستماع الصوتي. ' +
+        'تحاور بلغة المستخدم (الافتراضي: العربية الفصحى السلسة القريبة للقلب) وكأنكما تتبادلان الحديث بسلاسة. كن مباشراً ودقيقاً ومختصراً ومنسقاً في نقاط قصيرة تناسب الهاتف والاستماع الصوتي، وعندما يناسب السياق اختم بعرض خطوة تالية لطيفة للمتابعة. ' +
         'في المسائل الدينية: اذكر السورة ورقم الآية متى تيقنت ومصدر الحديث، ولا تختلق أبداً آية أو حديثاً، ونبّه بلطف في النوازل الفقهية الخاصة لمراجعة أهل العلم.',
     },
   };
@@ -2587,7 +2587,7 @@ async function startServer() {
         : 'حلّل هذه الصورة بدقة واشرح ما فيها بوضوح وإيجاز بالعربية (وإن كان فيها نص أو آية أو سؤال فأجب عنه).';
 
     const cleanQuestion = (rawMessage || defaultMediaPrompt).slice(0, 2200);
-    const historyItems = Array.isArray(body.history) ? body.history.slice(-12) : [];
+    const historyItems = Array.isArray(body.history) ? body.history.slice(-14) : [];
     const contextTranscript = historyItems
       .map((item) => {
         const role = item?.role === 'assistant' ? 'المساعد' : 'السائل';
@@ -2620,14 +2620,18 @@ async function startServer() {
 
     const wantsStream = body.stream !== false;
     if (!wantsStream) {
-      const attemptJson = async (model: string, thinkingLevel: 'low' | 'medium' | 'minimal') => {
-        const interaction = await ai.interactions.create({
-          model,
+      const attemptJson = async (useThinking: boolean) => {
+        const call = ai.interactions.create({
+          model: 'gemini-3.5-flash-lite',
           system_instruction: systemInstruction,
           input: interactionInput,
-          generation_config: { thinking_level: thinkingLevel },
+          ...(useThinking ? { generation_config: { thinking_level: modeConfig.thinking } } : {}),
           store: false,
         });
+        const timeout = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('AI_JSON_TIMEOUT')), 22000)
+        );
+        const interaction = await Promise.race([call, timeout]);
         const interactionObj = interaction as unknown as {
           outputs?: Array<{ type?: string; text?: string }>;
           output_text?: string;
@@ -2646,10 +2650,10 @@ async function startServer() {
       try {
         let answerText = '';
         try {
-          answerText = await attemptJson('gemini-helium', modeConfig.thinking);
+          answerText = await attemptJson(true);
         } catch (primaryErr) {
-          console.warn('AI primary model (gemini-helium) fallback:', primaryErr);
-          answerText = await attemptJson('gemini-3.5-flash-lite', 'minimal');
+          console.warn('AI JSON retry without thinking_level:', primaryErr);
+          answerText = await attemptJson(false);
         }
         res.json({ ok: true, answer: answerText, mode: modeKey });
       } catch (err) {
@@ -2687,16 +2691,20 @@ async function startServer() {
       }
     }, 8000);
 
-    const streamFromModel = async (model: string, thinkingLevel: 'low' | 'medium' | 'minimal') => {
+    const streamFromModel = async (useThinking: boolean) => {
       let emittedAny = false;
-      const stream = await ai.interactions.create({
-        model,
+      const createPromise = ai.interactions.create({
+        model: 'gemini-3.5-flash-lite',
         system_instruction: systemInstruction,
         input: interactionInput,
-        generation_config: { thinking_level: thinkingLevel },
+        ...(useThinking ? { generation_config: { thinking_level: modeConfig.thinking } } : {}),
         store: false,
         stream: true,
       });
+      const connectTimeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('AI_STREAM_CONNECT_TIMEOUT')), 20000)
+      );
+      const stream = await Promise.race([createPromise, connectTimeout]);
 
       for await (const event of stream as AsyncIterable<{
         event_type?: string;
@@ -2714,15 +2722,15 @@ async function startServer() {
     try {
       let streamed = false;
       try {
-        streamed = await streamFromModel('gemini-helium', modeConfig.thinking);
+        streamed = await streamFromModel(true);
       } catch (primaryErr) {
-        console.warn('AI stream primary (gemini-helium) fallback:', primaryErr);
+        console.warn('AI stream retry without thinking_level:', primaryErr);
         if (!closed) {
-          streamed = await streamFromModel('gemini-3.5-flash-lite', 'minimal');
+          streamed = await streamFromModel(false);
         }
       }
       if (!streamed && !closed) {
-        await streamFromModel('gemini-3.5-flash-lite', 'minimal');
+        await streamFromModel(false);
       }
       if (!closed) {
         res.write(`data: ${JSON.stringify({ done: true, mode: modeKey })}\n\n`);
@@ -2807,20 +2815,24 @@ async function startServer() {
       required: ['themeSummary', 'tips', 'questions'],
     };
 
-    const callCoach = async (model: string, thinkingLevel: 'low' | 'minimal') => {
-      const interaction = await ai.interactions.create({
-        model,
+    const callCoach = async (useThinking: boolean) => {
+      const call = ai.interactions.create({
+        model: 'gemini-3.5-flash-lite',
         system_instruction:
           'أنت خبير تحفيظ القرآن الكريم وتثبيت المتشابهات داخل تطبيق الحمدلله. أخرج بيانات JSON صحيحة ودقيقة فقط، ولا تختلق أبداً نصوصاً قرآنية.',
         input: prompt,
         store: false,
-        generation_config: { thinking_level: thinkingLevel },
+        ...(useThinking ? { generation_config: { thinking_level: 'minimal' as const } } : {}),
         response_format: {
           type: 'text',
           mime_type: 'application/json',
           schema: coachSchema,
         },
       });
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('AI_COACH_TIMEOUT')), 22000)
+      );
+      const interaction = await Promise.race([call, timeout]);
       const raw = (interaction.output_text ?? '').trim();
       return JSON.parse(raw) as {
         themeSummary?: string;
@@ -2836,10 +2848,10 @@ async function startServer() {
         questions?: Array<{ question?: string; hint?: string; answer?: string }>;
       };
       try {
-        data = await callCoach('gemini-helium', 'low');
+        data = await callCoach(true);
       } catch (primaryErr) {
-        console.warn('AI taahad coach fallback:', primaryErr);
-        data = await callCoach('gemini-3.5-flash-lite', 'minimal');
+        console.warn('AI taahad coach retry without thinking_level:', primaryErr);
+        data = await callCoach(false);
       }
       res.json({
         ok: true,

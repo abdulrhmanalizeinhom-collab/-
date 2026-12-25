@@ -113,16 +113,18 @@ function createRangeAudioResponse(fullBuffer: ArrayBuffer, rangeHeader: string, 
   });
 }
 
-// Offline SPA navigation route: instant cached shell launch with background revalidation; explicit ?v= fetches fresh first
+// Offline SPA navigation route: Network-First (2.5s timeout) so updated publishes load immediately online, falling back seamlessly to cache offline
 function extractEntryAssetPath(html: string): string {
   const m = /src="([^"]*\/assets\/index-[^"]+\.js)"/i.exec(html);
   return m?.[1] ?? '';
 }
 
+const PAGES_RUNTIME_CACHE = 'pages-runtime-cache-v3';
+
 registerRoute(
   new NavigationRoute(
-    async ({ request, url, event }) => {
-      const fetchWithTimeout = async (input: RequestInfo | URL, init: RequestInit, timeoutMs = 3000): Promise<Response> => {
+    async ({ request }) => {
+      const fetchWithTimeout = async (input: RequestInfo | URL, init: RequestInit, timeoutMs = 2500): Promise<Response> => {
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
         try {
@@ -132,66 +134,49 @@ registerRoute(
         }
       };
 
-      const wantsFresh = url.searchParams.has('v') || url.searchParams.has('_u');
-      if (wantsFresh) {
-        try {
-          const freshResponse = await fetchWithTimeout(`/index.html?t=${Date.now()}`, { cache: 'no-store' }, 3500);
-          if (freshResponse.ok) {
-            const runtimeCache = await caches.open('pages-runtime-cache-v2');
-            runtimeCache.put('/index.html', freshResponse.clone()).catch(() => {});
-            return freshResponse;
-          }
-        } catch {
-          // fall through to cached index
-        }
-      }
-
       const cachedCandidate =
         (await caches.match('/index.html')) ||
         (await matchPrecache('/index.html').catch(() => undefined)) ||
         (await caches.match('/'));
 
-      if (cachedCandidate && !wantsFresh) {
-        // Revalidate in background kept alive by waitUntil; notify clients and update SW if a newer build exists
-        const revalidatePromise = (async () => {
-          try {
-            const oldText = await cachedCandidate.clone().text().catch(() => '');
-            const oldEntry = extractEntryAssetPath(oldText);
-            const netRes = await fetchWithTimeout(`/index.html?t=${Date.now()}`, { cache: 'no-store' }, 4000);
-            if (!netRes.ok) return;
-            const newText = await netRes.clone().text().catch(() => '');
-            const newEntry = extractEntryAssetPath(newText);
-            const runtimeCache = await caches.open('pages-runtime-cache-v2');
-            await runtimeCache.put('/index.html', netRes.clone()).catch(() => {});
-            if (oldEntry && newEntry && oldEntry !== newEntry) {
-              const reg = swSelf.registration as SwRegistrationLike & { update?: () => Promise<void> };
-              reg.update?.().catch(() => {});
-              const clients = await swSelf.clients.matchAll({ type: 'window', includeUncontrolled: true });
-              for (const client of clients) {
-                client.postMessage({ type: 'APP_NEW_BUILD_AVAILABLE', entryAsset: newEntry });
-              }
-            }
-          } catch {
-            // stay silent offline
-          }
-        })();
-        if (event && 'waitUntil' in event && typeof event.waitUntil === 'function') {
-          event.waitUntil(revalidatePromise);
-        }
-        return cachedCandidate;
-      }
-
       try {
-        const networkResponse = await fetchWithTimeout(request, { cache: 'no-cache' }, 3500);
-        if (networkResponse.ok) {
-          const runtimeCache = await caches.open('pages-runtime-cache-v2');
-          runtimeCache.put('/index.html', networkResponse.clone()).catch(() => {});
-          return networkResponse;
+        const freshResponse = await fetchWithTimeout(`/index.html?t=${Date.now()}`, { cache: 'no-store' }, 2500);
+        if (freshResponse.ok) {
+          const oldText = cachedCandidate ? await cachedCandidate.clone().text().catch(() => '') : '';
+          const oldEntry = extractEntryAssetPath(oldText);
+          const newText = await freshResponse.clone().text().catch(() => '');
+          const newEntry = extractEntryAssetPath(newText);
+
+          const runtimeCache = await caches.open(PAGES_RUNTIME_CACHE);
+          await runtimeCache.put('/index.html', freshResponse.clone()).catch(() => {});
+
+          if (oldEntry && newEntry && oldEntry !== newEntry) {
+            const reg = swSelf.registration as SwRegistrationLike & { update?: () => Promise<void> };
+            reg.update?.().catch(() => {});
+            const clients = await swSelf.clients.matchAll({ type: 'window', includeUncontrolled: true });
+            for (const client of clients) {
+              client.postMessage({ type: 'APP_NEW_BUILD_AVAILABLE', entryAsset: newEntry });
+            }
+          }
+          return freshResponse;
         }
       } catch {
-        // offline or stalled network -> serve fallback
+        // Offline or slow network -> fall through immediately to cached shell
       }
+
       if (cachedCandidate) return cachedCandidate;
+
+      try {
+        const fallbackNet = await fetchWithTimeout(request, { cache: 'no-cache' }, 3500);
+        if (fallbackNet.ok) {
+          const runtimeCache = await caches.open(PAGES_RUNTIME_CACHE);
+          runtimeCache.put('/index.html', fallbackNet.clone()).catch(() => {});
+          return fallbackNet;
+        }
+      } catch {
+        // stay offline gracefully
+      }
+
       return new Response('التطبيق غير متصل حالياً — يرجى إعادة المحاولة عند عودة الإنترنت', {
         status: 503,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },

@@ -1703,7 +1703,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
             {appearanceOrResetTab === 'appearance' && (
               <>
-                <div className="rounded-2xl border border-[#E6DEC9] dark:border-[#1A332A] bg-[#F2ECE0] dark:bg-[#04211A] p-4 space-y-3">
+                <div className="rounded-2xl border border-[#E6DEC9] dark:border-[#1A332A] bg-[#F2ECE0]/85 dark:bg-[#04211A]/80 p-4 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div>
                       <h3 className="text-sm font-bold text-[#0E1D17] dark:text-[#EDF5F1] flex items-center gap-1.5">
@@ -1711,45 +1711,80 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         <span>الخلفيات المتحركة والمظهر</span>
                       </h3>
                       <p className="text-xs text-[#495E55] dark:text-[#93ACA1]">
-                        تتبدل فوريّاً وتعمل بالكامل بدون نت مع دعم البطاقات الزجاجية
+                        اضغط على أي خلفية لتفعيلها فوراً — وتعمل بالكامل بدون نت مع البطاقات الزجاجية
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateEffectsSettings({ glassCardsEnabled: !effectsSettings.glassCardsEnabled })
-                      }
-                      className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-                        effectsSettings.glassCardsEnabled
-                          ? 'border-[#B78428]/45 dark:border-[#E3BF73]/45 bg-[#B78428]/12 dark:bg-[#E3BF73]/15 text-[#B78428] dark:text-[#E3BF73]'
-                          : 'border-[#D8E3DC] dark:border-[#254439] bg-white dark:bg-[#0D1E18] text-[#495E55] dark:text-[#93ACA1]'
-                      }`}
-                    >
-                      <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>البطاقات الزجاجية: {effectsSettings.glassCardsEnabled ? 'مفعّل' : 'متوقف'}</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateEffectsSettings({ glassCardsEnabled: !effectsSettings.glassCardsEnabled })
+                        }
+                        className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                          effectsSettings.glassCardsEnabled
+                            ? 'border-[#B78428]/45 dark:border-[#E3BF73]/45 bg-[#B78428]/12 dark:bg-[#E3BF73]/15 text-[#B78428] dark:text-[#E3BF73]'
+                            : 'border-[#D8E3DC] dark:border-[#254439] bg-white dark:bg-[#0D1E18] text-[#495E55] dark:text-[#93ACA1]'
+                        }`}
+                      >
+                        <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>الزجاجي: {effectsSettings.glassCardsEnabled ? 'مفعّل' : 'متوقف'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('settings')}
+                        className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#123A2E]/35 dark:border-[#D4AF5A]/45 bg-white/90 dark:bg-[#082E25] text-xs font-bold text-[#123A2E] dark:text-[#E7C97E] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap hover:border-[#123A2E] dark:hover:border-[#E7C97E]"
+                      >
+                        <Palette className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>مكتبة الخلفيات والسمات</span>
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
                     {BACKDROP_PRESETS.map((preset) => {
-                      const active = effectsSettings.backdropPreset === preset.id;
+                      const active =
+                        !effectsSettings.customWallpaper && effectsSettings.backdropPreset === preset.id;
                       return (
                         <button
                           key={preset.id}
                           type="button"
-                          onClick={() => onUpdateEffectsSettings({ backdropPreset: preset.id })}
-                          className={`min-h-[40px] px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all whitespace-nowrap ${
+                          onClick={() =>
+                            onUpdateEffectsSettings({
+                              backdropPreset: preset.id,
+                              customWallpaper: null,
+                            })
+                          }
+                          className={`group overflow-hidden rounded-xl border text-right transition-all ${
                             active
-                              ? 'border-[#123A2E] dark:border-[#D4AF5A] bg-[#123A2E]/10 dark:bg-[#D4AF5A]/15 text-[#123A2E] dark:text-[#E7C97E]'
-                              : 'border-[#DFD5BE] dark:border-[#254439] bg-white dark:bg-[#0D1E18] text-[#495E55] dark:text-[#93ACA1]'
+                              ? 'border-[#123A2E] dark:border-[#D4AF5A] ring-2 ring-[#123A2E]/25 dark:ring-[#D4AF5A]/35 bg-white dark:bg-[#092C23]'
+                              : 'border-[#DFD5BE] dark:border-[#254439] bg-white/85 dark:bg-[#0D1E18] hover:border-[#123A2E]/50 dark:hover:border-[#D4AF5A]/50'
                           }`}
                         >
-                          <span
-                            className="w-3.5 h-3.5 rounded-full border border-black/15 dark:border-white/20 shrink-0"
-                            style={{ background: isDark ? preset.swatchDark : preset.swatchLight }}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{preset.nameAr}</span>
+                          <div className="relative h-14 w-full overflow-hidden">
+                            {preset.thumbnailUrl ? (
+                              <img
+                                src={preset.thumbnailUrl}
+                                alt={preset.nameAr}
+                                className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
+                              />
+                            ) : (
+                              <div
+                                className="w-full h-full"
+                                style={{ background: isDark ? preset.swatchDark : preset.swatchLight }}
+                                aria-hidden="true"
+                              />
+                            )}
+                            {active && (
+                              <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-[#123A2E]/90 dark:bg-[#D4AF5A] text-[9px] font-bold text-[#FAF6EE] dark:text-[#08221B]">
+                                مفعّل
+                              </span>
+                            )}
+                          </div>
+                          <div className="px-2 py-1.5">
+                            <span className="block text-[11px] font-bold text-[#0E1D17] dark:text-[#EDF5F1] truncate">
+                              {preset.nameAr}
+                            </span>
+                          </div>
                         </button>
                       );
                     })}

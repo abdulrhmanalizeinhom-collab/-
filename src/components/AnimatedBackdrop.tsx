@@ -112,15 +112,15 @@ export const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({
     const overlayClass =
       preset === 'duha_warmth'
         ? isDark
-          ? 'bg-gradient-to-b from-[#171207]/58 via-[#071B15]/48 to-[#04140F]/68'
-          : 'bg-gradient-to-b from-[#FAF3E2]/42 via-[#FAF3E2]/26 to-[#EADAB8]/42'
+          ? 'bg-gradient-to-b from-[#171207]/38 via-[#071B15]/28 to-[#04140F]/46'
+          : 'bg-gradient-to-b from-[#FAF3E2]/26 via-[#FAF3E2]/14 to-[#EADAB8]/28'
         : preset === 'makkah_night'
         ? isDark
-          ? 'bg-gradient-to-b from-[#04101C]/26 via-[#03121E]/18 to-[#0A0F0E]/42'
-          : 'bg-gradient-to-b from-[#E8F1F6]/44 via-[#EEF4F1]/28 to-[#EDE2C6]/42'
+          ? 'bg-gradient-to-b from-[#04101C]/18 via-[#03121E]/10 to-[#0A0F0E]/28'
+          : 'bg-gradient-to-b from-[#E8F1F6]/28 via-[#EEF4F1]/14 to-[#EDE2C6]/28'
         : isDark
-        ? 'bg-gradient-to-b from-[#03211B]/26 via-[#03211B]/18 to-[#021712]/38'
-        : 'bg-gradient-to-b from-[#FAF5E8]/44 via-[#F5EFE0]/28 to-[#E6DEC8]/46';
+        ? 'bg-gradient-to-b from-[#03211B]/18 via-[#03211B]/10 to-[#021712]/28'
+        : 'bg-gradient-to-b from-[#FAF5E8]/28 via-[#F5EFE0]/14 to-[#E6DEC8]/30';
 
     return (
       <div

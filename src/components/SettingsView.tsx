@@ -702,26 +702,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <span>الخلفيات المتحركة الناعمة</span>
               </span>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {BACKDROP_PRESETS.map((preset) => {
-                  const active = effectsSettings.backdropPreset === preset.id;
+                  const active =
+                    !effectsSettings.customWallpaper && effectsSettings.backdropPreset === preset.id;
                   return (
                     <button
                       key={preset.id}
                       type="button"
-                      onClick={() => onUpdateEffectsSettings({ backdropPreset: preset.id })}
-                      className={`min-h-[48px] p-2.5 rounded-xl border text-right flex items-center gap-2.5 transition-colors ${
+                      onClick={() =>
+                        onUpdateEffectsSettings({
+                          backdropPreset: preset.id,
+                          customWallpaper: null,
+                        })
+                      }
+                      className={`min-h-[58px] p-2 rounded-xl border text-right flex items-center gap-3 transition-all ${
                         active
-                          ? 'border-[#0B5D47] dark:border-[#2AD693] bg-[#0B5D47]/10 dark:bg-[#2AD693]/12'
-                          : 'border-[#D8E3DC] dark:border-[#1A332A] bg-[#F2F6F4] dark:bg-[#06110D]'
+                          ? 'border-[#0B5D47] dark:border-[#2AD693] bg-[#0B5D47]/10 dark:bg-[#2AD693]/14 ring-1 ring-[#0B5D47]/30 dark:ring-[#2AD693]/35'
+                          : 'border-[#D8E3DC] dark:border-[#1A332A] bg-[#F2F6F4] dark:bg-[#06110D] hover:border-[#0B5D47]/45'
                       }`}
                     >
-                      <span
-                        className="w-7 h-7 rounded-lg border border-black/15 dark:border-white/20 shrink-0"
-                        style={{ background: isDark ? preset.swatchDark : preset.swatchLight }}
-                        aria-hidden="true"
-                      />
-                      <div className="min-w-0">
+                      {preset.thumbnailUrl ? (
+                        <img
+                          src={preset.thumbnailUrl}
+                          alt={preset.nameAr}
+                          className="w-14 h-11 rounded-lg object-cover object-center border border-black/15 dark:border-white/20 shrink-0"
+                        />
+                      ) : (
+                        <span
+                          className="w-14 h-11 rounded-lg border border-black/15 dark:border-white/20 shrink-0"
+                          style={{ background: isDark ? preset.swatchDark : preset.swatchLight }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
                         <span className="block text-xs font-bold text-[#0E1D17] dark:text-[#EDF5F1] truncate">
                           {preset.nameAr}
                         </span>

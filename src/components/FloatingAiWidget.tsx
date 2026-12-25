@@ -50,6 +50,13 @@ interface FloatingAiWidgetProps {
 
 const SOURCE_ID = 'floating-ai-widget';
 
+const QUICK_FOLLOW_UPS: { label: string; prompt: string }[] = [
+  { label: 'وضّح أكثر', prompt: 'وضّح لي هذه النقطة أكثر بمثال مبسط.' },
+  { label: 'لخّص في ٣ نقاط', prompt: 'لخّص الإجابة السابقة في ٣ نقاط قصيرة واضحة.' },
+  { label: 'مثال عملي', prompt: 'أعطني مثالاً عملياً أطبّقه اليوم.' },
+  { label: 'دعاء مناسب', prompt: 'اكتب دعاءً قصيراً ومناسباً لهذا الموضوع.' },
+];
+
 export const FloatingAiWidget: React.FC<FloatingAiWidgetProps> = ({
   onExpandFull,
   hidden = false,
@@ -197,10 +204,13 @@ export const FloatingAiWidget: React.FC<FloatingAiWidgetProps> = ({
         mediaName: activeMedia?.fileName,
       };
       const assistantId = `a_${Date.now() + 1}`;
-      const historySnapshot = messages.slice(-10).map((m) => ({
-        role: m.role,
-        text: m.text,
-      }));
+      const historySnapshot = messages
+        .filter((m) => m.text.trim().length > 0)
+        .slice(-14)
+        .map((m) => ({
+          role: m.role,
+          text: m.text,
+        }));
 
       commitMessages((prev) => [
         ...prev,
@@ -293,6 +303,7 @@ export const FloatingAiWidget: React.FC<FloatingAiWidgetProps> = ({
       } finally {
         abortRef.current = null;
         setIsStreaming(false);
+        window.setTimeout(() => inputRef.current?.focus(), 80);
       }
     },
     [attachment, clearAttachment, commitMessages, isStreaming, messages, mode, surahContext, voice]
@@ -594,8 +605,13 @@ export const FloatingAiWidget: React.FC<FloatingAiWidgetProps> = ({
                       ) : msg.text ? (
                         <AiRichText text={msg.text} />
                       ) : (
-                        <span className="text-[#5B685F] dark:text-[#9CBAB0]">
-                          {isStreaming ? 'جاري التحليل والإجابة...' : ''}
+                        <span className="inline-flex items-center gap-1.5 text-[#5B685F] dark:text-[#9CBAB0]">
+                          <span className="inline-flex items-center gap-1" aria-hidden="true">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0B5D47] dark:bg-[#2AD693] animate-bounce" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0B5D47] dark:bg-[#2AD693] animate-bounce [animation-delay:120ms]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0B5D47] dark:bg-[#2AD693] animate-bounce [animation-delay:240ms]" />
+                          </span>
+                          <span>{isStreaming ? 'يكتب الآن...' : ''}</span>
                         </span>
                       )}
 
@@ -647,6 +663,23 @@ export const FloatingAiWidget: React.FC<FloatingAiWidgetProps> = ({
                 );
               })
             )}
+            {!isStreaming &&
+              messages.length > 0 &&
+              messages[messages.length - 1]?.role === 'assistant' &&
+              messages[messages.length - 1]?.text.trim().length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {QUICK_FOLLOW_UPS.map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => void sendQuestion(chip.prompt)}
+                      className="px-2.5 py-1 rounded-full border border-[#D4AF5A]/45 bg-[#F4EEE0] dark:bg-[#082E25] hover:border-[#0B5D47] dark:hover:border-[#E7C97E] text-[10px] font-bold text-[#123A2E] dark:text-[#E7C97E] transition-colors"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             <div ref={listEndRef} />
           </div>
 

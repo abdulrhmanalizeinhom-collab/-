@@ -39,6 +39,13 @@ import {
 
 const SOURCE_ID = 'full-ai-view';
 
+const QUICK_FOLLOW_UPS: { label: string; prompt: string }[] = [
+  { label: 'وضّح أكثر', prompt: 'وضّح لي هذه النقطة أكثر بمثال مبسط.' },
+  { label: 'لخّص في ٣ نقاط', prompt: 'لخّص الإجابة السابقة في ٣ نقاط قصيرة واضحة.' },
+  { label: 'مثال عملي', prompt: 'أعطني مثالاً عملياً أطبّقه اليوم.' },
+  { label: 'دعاء مناسب', prompt: 'اكتب دعاءً قصيراً ومناسباً لهذا الموضوع.' },
+];
+
 export const IslamicAiView: React.FC = () => {
   const [messages, setMessages] = useState<AiChatMessage[]>(() => loadAiChatHistory());
   const [mode, setMode] = useState<AiModeId>(() => loadAiMode());
@@ -55,6 +62,7 @@ export const IslamicAiView: React.FC = () => {
 
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeModeMeta = useMemo(
@@ -180,10 +188,13 @@ export const IslamicAiView: React.FC = () => {
       mediaName: attachment?.fileName,
     };
     const assistantId = `a_${Date.now() + 1}`;
-    const historySnapshot = messages.slice(-10).map((m) => ({
-      role: m.role,
-      text: m.text,
-    }));
+    const historySnapshot = messages
+      .filter((m) => m.text.trim().length > 0)
+      .slice(-14)
+      .map((m) => ({
+        role: m.role,
+        text: m.text,
+      }));
 
     const mediaPayload = attachment
       ? {
@@ -277,6 +288,7 @@ export const IslamicAiView: React.FC = () => {
     } finally {
       abortControllerRef.current = null;
       setIsStreaming(false);
+      window.setTimeout(() => inputRef.current?.focus(), 80);
     }
   };
 
@@ -483,8 +495,13 @@ export const IslamicAiView: React.FC = () => {
                       ) : msg.text ? (
                         <AiRichText text={msg.text} />
                       ) : (
-                        <span className="text-[#5B685F] dark:text-[#9CBAB0]">
-                          {isStreaming ? 'جاري التحليل والإجابة...' : ''}
+                        <span className="inline-flex items-center gap-1.5 text-[#5B685F] dark:text-[#9CBAB0]">
+                          <span className="inline-flex items-center gap-1" aria-hidden="true">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0B5D47] dark:bg-[#2AD693] animate-bounce" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0B5D47] dark:bg-[#2AD693] animate-bounce [animation-delay:120ms]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0B5D47] dark:bg-[#2AD693] animate-bounce [animation-delay:240ms]" />
+                          </span>
+                          <span>{isStreaming ? 'يكتب الآن...' : ''}</span>
                         </span>
                       )}
                     </div>
@@ -546,6 +563,23 @@ export const IslamicAiView: React.FC = () => {
               );
             })
           )}
+          {!isStreaming &&
+            messages.length > 0 &&
+            messages[messages.length - 1]?.role === 'assistant' &&
+            messages[messages.length - 1]?.text.trim().length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {QUICK_FOLLOW_UPS.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() => void sendQuestion(chip.prompt)}
+                    className="min-h-[34px] px-3 py-1 rounded-full border border-[#D4AF5A]/45 bg-[#F8F3E7] dark:bg-[#082E25] hover:border-[#0B5D47] dark:hover:border-[#E7C97E] text-[11px] font-bold text-[#123A2E] dark:text-[#E7C97E] transition-colors"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            )}
           <div ref={listEndRef} />
         </div>
 
@@ -645,6 +679,7 @@ export const IslamicAiView: React.FC = () => {
           )}
 
           <input
+            ref={inputRef}
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
